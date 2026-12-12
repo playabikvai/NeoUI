@@ -339,87 +339,149 @@ class _TestCardState extends State<_TestCard> {
             colors: palettes[palette],
           ),
         ),
-        child: Column(
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
           children: [
-            SizedBox(
-              height: 90,
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  child: NeoButtonSurface(
-                    lightGlass: true,
-                    overGradient: true,
-                    child: ValueListenableBuilder(
-                      valueListenable: widget.selected,
-                      builder: (_, style, _) => AnimatedSwitcher(
-                        duration: duration,
-                        child: NeoButton(
-                          key: ValueKey(style),
-                          style: style,
-                          label: _ButtonsPageState.names[style.index],
-                          size: widget.scale,
-                          foregroundColor:
-                              style == NeoButtonStyle.plain ||
-                                  style == NeoButtonStyle.glass ||
-                                  style == NeoButtonStyle.clearGlass
-                              ? Colors.white
-                              : null,
-                          tint: style == NeoButtonStyle.prominentGlass
-                              ? const Color(0xff178afa)
-                              : null,
-                          onPressed: widget.enabled
-                              ? () => widget.onTap(style)
-                              : null,
-                        ),
-                      ),
-                    ),
+            Positioned.fill(
+              child: IgnorePointer(
+                child: AnimatedSwitcher(
+                  duration: duration,
+                  layoutBuilder: (current, old) =>
+                      Stack(fit: StackFit.expand, children: [...old, ?current]),
+                  child: CustomPaint(
+                    key: ValueKey(palette),
+                    painter: _Orbs(palette),
                   ),
                 ),
               ),
             ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+            Column(
               children: [
-                for (var i = 0; i < palettes.length; i++)
-                  Semantics(
-                    button: true,
-                    selected: i == palette,
-                    label: 'Gradient ${i + 1}',
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => setState(() => palette = i),
-                      child: SizedBox.square(
-                        dimension: 44,
-                        child: Center(
-                          child: AnimatedContainer(
+                SizedBox(
+                  height: 90,
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      child: NeoButtonSurface(
+                        lightGlass: true,
+                        overGradient: true,
+                        child: ValueListenableBuilder(
+                          valueListenable: widget.selected,
+                          builder: (_, style, _) => AnimatedSwitcher(
                             duration: duration,
-                            width: i == palette ? 27 : 21,
-                            height: i == palette ? 27 : 21,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: palettes[i],
-                              ),
-                              border: Border.all(
-                                color: i == palette
-                                    ? Colors.white
-                                    : Colors.white54,
-                                width: i == palette ? 2 : 1,
-                              ),
+                            child: NeoButton(
+                              key: ValueKey(style),
+                              style: style,
+                              label: _ButtonsPageState.names[style.index],
+                              size: widget.scale,
+                              foregroundColor:
+                                  style == NeoButtonStyle.plain ||
+                                      style == NeoButtonStyle.glass ||
+                                      style == NeoButtonStyle.clearGlass
+                                  ? Colors.white
+                                  : null,
+                              tint: style == NeoButtonStyle.prominentGlass
+                                  ? const Color(0xff178afa)
+                                  : null,
+                              onPressed: widget.enabled
+                                  ? () => widget.onTap(style)
+                                  : null,
                             ),
                           ),
                         ),
                       ),
                     ),
                   ),
+                ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    for (var i = 0; i < palettes.length; i++)
+                      Semantics(
+                        button: true,
+                        selected: i == palette,
+                        label: 'Gradient ${i + 1}',
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => setState(() => palette = i),
+                          child: SizedBox.square(
+                            dimension: 44,
+                            child: Center(
+                              child: AnimatedContainer(
+                                duration: duration,
+                                width: i == palette ? 27 : 21,
+                                height: i == palette ? 27 : 21,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: palettes[i],
+                                  ),
+                                  border: Border.all(
+                                    color: i == palette
+                                        ? Colors.white
+                                        : Colors.white54,
+                                    width: i == palette ? 2 : 1,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 4),
               ],
             ),
-            const SizedBox(height: 4),
           ],
         ),
       ),
     );
   }
+}
+
+class _Orbs extends CustomPainter {
+  const _Orbs(this.palette);
+  final int palette;
+  static const colors = [
+    [Color(0xff5affde), Color(0xff0064cf)],
+    [Color(0xffffcb50), Color(0xffd70a64)],
+    [Color(0xffe89cff), Color(0xff4920ab)],
+    [Color(0xff44ceff), Color(0xff15317b)],
+    [Color(0xfff99269), Color(0xffaa214e)],
+    [Color(0xffb7f959), Color(0xff028770)],
+  ];
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.width / 2;
+    void orb(double x, double y, double radius, int index) {
+      final pos = Offset(x, y);
+      final gradient = LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: colors[(index + palette) % colors.length],
+      );
+      canvas.drawCircle(
+        pos,
+        radius,
+        Paint()
+          ..shader = gradient.createShader(
+            Rect.fromCircle(center: pos, radius: radius),
+          ),
+      );
+    }
+
+    orb(5, 96, 47, 3);
+    orb(size.width - 18, 18, 54, 1);
+    orb(center - 55, 23, 40, 0);
+    orb(center + 47, 59, 34, 2);
+    orb(center - 8, 64, 18, 4);
+    orb(center - 98, 72, 10, 5);
+    orb(center + 91, 20, 9, 5);
+  }
+
+  @override
+  bool shouldRepaint(_Orbs old) => palette != old.palette;
 }

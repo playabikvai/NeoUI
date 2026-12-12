@@ -288,6 +288,19 @@ void main() {
         matching: find.byType(NeoButton),
       );
       expect(tester.widget<NeoButton>(demo).style, NeoButtonStyle.tinted);
+      final swatch = find.bySemanticsLabel('Gradient 2');
+      await tester.tap(swatch);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      final orbs = find.descendant(
+        of: preview,
+        matching: find.byWidgetPredicate(
+          (w) => w is CustomPaint && w.key is ValueKey<int>,
+        ),
+      );
+      expect(orbs, findsNWidgets(2));
+      await tester.pumpAndSettle();
+      expect(orbs, findsOneWidget);
       await tester.tap(demo);
       await tester.pumpAndSettle();
       await tester.drag(find.byType(ListView).last, const Offset(0, 580));

@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'src/local_glass.dart';
 import 'src/stepper.dart';
 import 'src/presentations.dart';
@@ -431,31 +433,43 @@ class NeoButton extends StatelessWidget {
         ),
         child: content,
       );
+      final translucent = DecoratedBox(
+        decoration: ShapeDecoration(
+          shape: const StadiumBorder(
+            side: BorderSide(width: .7, color: Color(0x77ffffff)),
+          ),
+          gradient: !clear
+              ? const LinearGradient(
+                  colors: [Color(0x88ffffff), Color(0x4cffffff)],
+                )
+              : const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Color(0x48ffffff),
+                    Color(0x1cffffff),
+                    Color(0x35ffffff),
+                  ],
+                ),
+        ),
+        child: content,
+      );
       return Opacity(
         opacity: enabled ? 1 : .45,
         child: flat
-            ? _only || surface.overGradient
-                  ? DecoratedBox(
-                      decoration: ShapeDecoration(
-                        shape: const StadiumBorder(
-                          side: BorderSide(width: .7, color: Color(0x77ffffff)),
+            ? surface.overGradient
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(height / 2),
+                      child: BackdropFilter(
+                        filter: ImageFilter.blur(
+                          sigmaX: clear ? 1 : 6,
+                          sigmaY: clear ? 1 : 6,
                         ),
-                        gradient: !clear
-                            ? const LinearGradient(
-                                colors: [Color(0x88ffffff), Color(0x4cffffff)],
-                              )
-                            : const LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [
-                                  Color(0x48ffffff),
-                                  Color(0x1cffffff),
-                                  Color(0x35ffffff),
-                                ],
-                              ),
+                        child: translucent,
                       ),
-                      child: content,
                     )
+                  : _only
+                  ? translucent
                   : LocalGlass(
                       clear: clear,
                       backing: scheme.surface,
