@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Theme;
 
 /// Paint-only response. The parent control owns gestures and values.
 class MovingLens extends StatefulWidget {
@@ -99,46 +100,97 @@ class _MovingLensState extends State<MovingLens>
           scaleY:
               (widget.slider ? .833 + .75 * t : 1 + .58 * t) *
               (1 - stretch * .55),
-          child: t == 0
-              ? child
-              : DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(40),
-                    border: Border.all(
-                      color: Color.fromRGBO(30, 30, 34, .30 * t),
-                      width: .45,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Color.fromRGBO(0, 0, 0, .18 * t),
-                        blurRadius: 4,
-                        offset: const Offset(0, 2),
-                        blurStyle: BlurStyle.outer,
-                      ),
-                    ],
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      stops: const [0, .055, .32, .54, .92, 1],
-                      colors: [
-                        Color.fromRGBO(255, 255, 255, .46 * t),
-                        Color.fromRGBO(255, 255, 255, .13 * t),
-                        Color.fromRGBO(50, 50, 55, .04 * t),
-                        Color.fromRGBO(255, 255, 255, .04 * t),
-                        Color.fromRGBO(235, 235, 255, .12 * t),
-                        Color.fromRGBO(255, 255, 255, .42 * t),
-                      ],
-                    ),
-                  ),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: Color.fromRGBO(255, 255, 255, 1 - t),
-                      borderRadius: BorderRadius.circular(40),
-                    ),
-                  ),
-                ),
+          child: CustomPaint(
+            painter: _Optics(
+              t,
+              widget.slider,
+              Theme.of(context).brightness == Brightness.dark,
+            ),
+            child: Opacity(opacity: 1 - t, child: child),
+          ),
         ),
       );
     },
   );
+}
+
+class _Optics extends CustomPainter {
+  const _Optics(this.t, this.slider, this.dark);
+  final double t;
+  final bool slider, dark;
+  @override
+  void paint(Canvas c, Size size) {
+    final r = Offset.zero & size;
+    final pill = RRect.fromRectAndRadius(r, Radius.circular(size.height / 2));
+    // Cast a single diffuse shadow throughout the press and return.
+    c.save();
+    c.clipPath(
+      Path()
+        ..fillType = PathFillType.evenOdd
+        ..addRect(r.inflate(24))
+        ..addRRect(pill),
+    );
+    c.drawRRect(
+      pill.shift(Offset(0, 1 + 3.5 * t)),
+      Paint()
+        ..color = Color.fromRGBO(
+          0,
+          0,
+          0,
+          (slider ? .13 : 0) * (1 - t) + (dark ? .32 : .115) * t,
+        )
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 2 + t * 1.2),
+    );
+    c.restore();
+    if (t == 0) return;
+    c.save();
+    c.clipRRect(pill);
+    Color black(double a) => Color.fromRGBO(0, 0, 0, t * a);
+    Color white(double a) => Color.fromRGBO(255, 255, 255, t * a);
+    c.drawRect(
+      r,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          stops: const [0, .09, .29, .49, .78, .96, 1],
+          colors: [
+            white(.43),
+            white(.115),
+            dark ? white(.06) : black(.075),
+            white(.035),
+            white(.075),
+            white(.19),
+            black(.14),
+          ],
+        ).createShader(r),
+    );
+    // The rim catches light where the track crosses the curved sides.
+    for (final side in [-1, 1]) {
+      final center = Offset(side < 0 ? 0 : size.width, size.height / 2);
+      c.drawCircle(
+        center,
+        5,
+        Paint()
+          ..shader = RadialGradient(colors: [black(.15), white(.08), white(0)])
+              .createShader(Rect.fromCircle(center: center, radius: 5)),
+      );
+    }
+    c.drawRRect(
+      pill.deflate(.22),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = .5
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [black(.29), white(.45), black(.2), white(.56), black(.24)],
+        ).createShader(r),
+    );
+    c.restore();
+  }
+
+  @override
+  bool shouldRepaint(_Optics old) =>
+      old.t != t || old.slider != slider || old.dark != dark;
 }

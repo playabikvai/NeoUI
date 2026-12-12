@@ -3,6 +3,8 @@
 // ignore_for_file: implementation_imports
 import 'moving_lens.dart';
 
+import 'dart:async';
+
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
@@ -115,7 +117,9 @@ class _GlassToggleState extends State<GlassToggle>
   int generation = 0;
   void _settle(int id) {
     if (!mounted || generation != id) return;
-    if (_position.isAnimating || _press.isAnimating) {
+    if ((_release?.isActive ?? false) ||
+        _position.isAnimating ||
+        _press.isAnimating) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _settle(id));
       return;
     }
@@ -135,12 +139,27 @@ class _GlassToggleState extends State<GlassToggle>
 
   @override
   void dispose() {
+    _release?.cancel();
     _position.dispose();
     _press.dispose();
     super.dispose();
   }
 
-  void _down() => _spring(_press, ControlMetrics.press, 1);
+  Timer? _release;
+  void _down() {
+    _release?.cancel();
+    _spring(_press, ControlMetrics.press, 1);
+  }
+
+  void _tap() {
+    _down();
+    _commit(!widget.value);
+    if (_reduceMotion) {
+      _up();
+      return;
+    }
+    _release = Timer(const Duration(milliseconds: 185), _up);
+  }
 
   void _up() => _spring(_press, ControlMetrics.press, 0);
 
@@ -206,7 +225,7 @@ class _GlassToggleState extends State<GlassToggle>
     return Semantics(
       toggled: widget.value,
       enabled: _enabled,
-      onTap: _enabled ? () => _commit(!widget.value) : null,
+      onTap: _enabled ? _tap : null,
       child: FocusableActionDetector(
         enabled: _enabled,
         actions: {
@@ -223,7 +242,7 @@ class _GlassToggleState extends State<GlassToggle>
             onPointerCancel: _enabled ? (_) => _up() : null,
             child: GestureDetector(
               excludeFromSemantics: true,
-              onTap: _enabled ? () => _commit(!widget.value) : null,
+              onTap: _enabled ? _tap : null,
               onHorizontalDragStart: _enabled ? (_) => _dragging = true : null,
               onHorizontalDragUpdate: _enabled ? _drag : null,
               onHorizontalDragEnd: _enabled ? (_) => _dragEnd() : null,
@@ -242,10 +261,11 @@ class _GlassToggleState extends State<GlassToggle>
                         clipBehavior: Clip.none,
                         children: [
                           Positioned.fill(
-                            child: DecoratedBox(
-                              decoration: ShapeDecoration(
-                                shape: const StadiumBorder(),
-                                color: Color.lerp(off, on, p),
+                            child: CustomPaint(
+                              painter: _Track(
+                                Color.lerp(off, on, p)!,
+                                _rtl ? 1 - p : p,
+                                _press.value.clamp(0.0, 1.0),
                               ),
                             ),
                           ),
@@ -265,7 +285,7 @@ class _GlassToggleState extends State<GlassToggle>
                               pressed: _press.value,
                               position: _rtl ? -x : x,
                               child: GlassThumb(
-                                pressed: _press.value,
+                                pressed: 0,
                                 color: GlassColors.thumb,
                                 mode: widget.mode,
                               ),
@@ -283,4 +303,42 @@ class _GlassToggleState extends State<GlassToggle>
       ),
     );
   }
+}
+
+// Pinch the underlying track toward the lens centre, mirroring in RTL.
+class _Track extends CustomPainter {
+  const _Track(this.color, this.position, this.t);
+  final Color color;
+  final double position, t;
+  @override
+  void paint(Canvas c, Size size) {
+    final w = size.width, h = size.height / 2;
+    final a = t * (1 - position), b = t * position;
+    final left = 4 * a, right = w - 4 * b;
+    final l = h + 8 * a, r = w - h - 8 * b;
+
+    final path = Path()
+      ..moveTo(left, h)
+      ..cubicTo(left, 6 + 5 * a, 6 + 6 * a, 3 * a, l, 3 * a)
+      ..cubicTo(l + 6, 3 * a, w / 2 - 4, 0, w / 2, 0)
+      ..cubicTo(w / 2 + 4, 0, r - 6, 3 * b, r, 3 * b)
+      ..cubicTo(w - 6 - 6 * b, 3 * b, right, 6 + 5 * b, right, h)
+      ..cubicTo(
+        right,
+        2 * h - 6 - 5 * b,
+        w - 6 - 6 * b,
+        2 * h - 3 * b,
+        r,
+        2 * h - 3 * b,
+      )
+      ..cubicTo(r - 6, 2 * h - 3 * b, w / 2 + 4, 2 * h, w / 2, 2 * h)
+      ..cubicTo(w / 2 - 4, 2 * h, l + 6, 2 * h - 3 * a, l, 2 * h - 3 * a)
+      ..cubicTo(6 + 6 * a, 2 * h - 3 * a, left, 2 * h - 6 - 5 * a, left, h)
+      ..close();
+    c.drawPath(path, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_Track old) =>
+      old.t != t || old.position != position || old.color != color;
 }

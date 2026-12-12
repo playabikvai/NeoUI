@@ -1,3 +1,4 @@
+import 'src/segments.dart';
 import "src/glass_toggle.dart";
 import "src/glass_slider.dart";
 
@@ -201,7 +202,7 @@ class NeoSegmentedControl extends StatelessWidget {
       labels.length >= 2 && selectedIndex >= 0 && selectedIndex < labels.length,
     );
     if (_glass(context)) {
-      return glass.GlassSegmentedControl<int>(
+      return GlassSegmentedControl<int>(
         segments: [
           for (var i = 0; i < labels.length; i++)
             glass.GlassSegment(value: i, label: Text(labels[i])),

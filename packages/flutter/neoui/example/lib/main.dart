@@ -1,8 +1,12 @@
+import "package:firebase_core/firebase_core.dart";
 import 'package:material_ui/material_ui.dart';
 import 'package:neoui/neoui.dart';
 
 Future<void> main() async {
   await NeoCore.initialize();
+  if (const bool.fromEnvironment("USE_FIREBASE")) {
+    await Firebase.initializeApp();
+  }
   runApp(const Gallery());
 }
 
@@ -30,6 +34,7 @@ class _GalleryState extends State<Gallery> {
   ThemeMode mode = ThemeMode.light;
   static const modes = [ThemeMode.light, ThemeMode.dark, ThemeMode.system];
 
+  late final light = palette(Brightness.light), dark = palette(Brightness.dark);
   ThemeData palette(Brightness brightness) => ThemeData(
     colorScheme: ColorScheme.fromSeed(
       seedColor: const Color(0xff007aff),
@@ -37,16 +42,17 @@ class _GalleryState extends State<Gallery> {
       primary: const Color(0xff087cff),
     ),
     scaffoldBackgroundColor: brightness == Brightness.light
-        ? const Color(0xfff1f1f6)
-        : const Color(0xff101117),
+        ? const Color(0xfff2f2f7)
+        : const Color(0xff000000),
   );
 
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: "NeoUI",
     debugShowCheckedModeBanner: false,
-    theme: palette(Brightness.light),
-    darkTheme: palette(Brightness.dark),
+    themeAnimationDuration: Duration.zero,
+    theme: light,
+    darkTheme: dark,
     themeMode: mode,
     home: NeoTheme(
       glassEnabled: glass,
@@ -78,7 +84,7 @@ class _GalleryState extends State<Gallery> {
                   ),
                   const SizedBox(height: 24),
                   const _Heading('Appearance'),
-                  NeoGlassContainer(
+                  _Panel(
                     padding: const EdgeInsets.all(12),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -112,7 +118,7 @@ class _GalleryState extends State<Gallery> {
                   ),
                   const SizedBox(height: 24),
                   sized((scale) => _Heading('Title size · ${scale.round()}')),
-                  NeoGlassContainer(
+                  _Panel(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 14,
                       vertical: 4,
@@ -205,5 +211,21 @@ class _Heading extends StatelessWidget {
       text,
       style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
     ),
+  );
+}
+
+class _Panel extends StatelessWidget {
+  const _Panel({required this.padding, required this.child});
+  final EdgeInsets padding;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: Theme.of(context).brightness == Brightness.dark
+          ? const Color(0xff1c1c1e)
+          : const Color(0xffffffff),
+      borderRadius: BorderRadius.circular(26),
+    ),
+    child: Padding(padding: padding, child: child),
   );
 }

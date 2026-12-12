@@ -5,6 +5,31 @@ import 'package:neoui_gallery/main.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  testWidgets(
+    'switch stays expanded during travel and settles before changing mode',
+    (tester) async {
+      await tester.pumpWidget(const Gallery());
+      await tester.pumpAndSettle();
+      final lens = find.descendant(
+        of: find.byType(NeoSwitch),
+        matching: find.byType(MovingLens),
+      );
+      await tester.tap(find.byType(NeoSwitch));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(tester.widget<MovingLens>(lens).pressed, greaterThan(.65));
+      expect(
+        tester.widget<NeoTheme>(find.byType(NeoTheme).first).glassEnabled,
+        isTrue,
+      );
+      await tester.pumpAndSettle();
+      expect(tester.widget<MovingLens>(lens).pressed, closeTo(0, .01));
+      expect(
+        tester.widget<NeoTheme>(find.byType(NeoTheme).first).glassEnabled,
+        isFalse,
+      );
+    },
+  );
   testWidgets('tap edges, animate across track and drag after holding', (
     tester,
   ) async {

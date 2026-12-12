@@ -302,7 +302,12 @@ class _GlassSliderState extends State<GlassSlider>
                               (_geometry.rtl ? -1 : 1) *
                               _geometry.centre(_shown),
                           slider: true,
-                          child: thumb,
+                          child: const DecoratedBox(
+                            decoration: ShapeDecoration(
+                              shape: StadiumBorder(),
+                              color: GlassColors.thumb,
+                            ),
+                          ),
                         ),
                         fillFrom: null,
                         fillTo: _shown,
