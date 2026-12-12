@@ -1,4 +1,4 @@
-<p align="center"><img src="images/NeoUI.png" width="180" alt="NeoUI project icon"></p>
+<p align="center"><img src="images/NeoUI-Banner.webp" width="180" alt="NeoUI project icon"></p>
 <h1 align="center">NeoUI</h1>
 <p align="center"><strong>Adaptive glass and accessible controls for mobile, web and desktop</strong></p>
 <p align="center">English · <a href="README.fa.md" lang="fa">فارسی</a> · <a href="LICENSE">MIT</a></p>
