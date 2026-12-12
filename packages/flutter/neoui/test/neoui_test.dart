@@ -1,8 +1,60 @@
+import "package:neoui/src/moving_lens.dart";
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:neoui/neoui.dart';
 
 void main() {
+  testWidgets(
+    'held lenses drift without changing values and settle on release',
+    (tester) async {
+      for (final reduced in [false, true]) {
+        var changes = 0;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MediaQuery(
+              data: MediaQueryData(disableAnimations: reduced),
+              child: NeoTheme(
+                child: Scaffold(
+                  body: Column(
+                    children: [
+                      NeoSwitch(value: true, onChanged: (_) => changes++),
+                      NeoSlider(value: .5, onChanged: (_) => changes++),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        for (final type in [NeoSwitch, NeoSlider]) {
+          final control = find.byType(type);
+          final gesture = await tester.startGesture(tester.getCenter(control));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300));
+          await tester.pump(const Duration(milliseconds: 500));
+          final lens = find.descendant(
+            of: control,
+            matching: find.byType(MovingLens),
+          );
+          double dx() => tester
+              .widget<Transform>(
+                find
+                    .descendant(of: lens, matching: find.byType(Transform))
+                    .first,
+              )
+              .transform
+              .storage[12];
+          final before = dx();
+          await tester.pump(const Duration(milliseconds: 370));
+          expect(dx(), reduced ? equals(before) : isNot(equals(before)));
+          expect(changes, 0);
+          await gesture.cancel();
+          await tester.pumpAndSettle();
+          expect(dx(), 0);
+        }
+      }
+    },
+  );
   testWidgets('Android fallback preserves RTL content and controlled actions', (
     tester,
   ) async {

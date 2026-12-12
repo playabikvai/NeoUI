@@ -1,3 +1,6 @@
+import "src/glass_toggle.dart";
+import "src/glass_slider.dart";
+
 import 'package:cupertino_native_better/cupertino_native_better.dart' as cn;
 // CN uses Flutter's original Material types for its Android controls.
 // ignore: deprecated_member_use
@@ -121,7 +124,7 @@ class NeoSwitch extends StatelessWidget {
   Widget build(BuildContext context) => _glass(context)
       ? Semantics(
           label: semanticLabel,
-          child: glass.GlassToggle(
+          child: GlassToggle(
             tint: Theme.of(context).colorScheme.primary,
             value: value,
             onChanged: onChanged,
@@ -158,7 +161,7 @@ class NeoSlider extends StatelessWidget {
   Widget build(BuildContext context) => _glass(context)
       ? Semantics(
           label: semanticLabel,
-          child: glass.GlassSlider(
+          child: GlassSlider(
             min: min,
             max: max,
             value: value,
