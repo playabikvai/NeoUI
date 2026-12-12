@@ -36,7 +36,18 @@ class _ControlsState extends State<ControlsPage> {
     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
     child: Row(
       children: [
-        Expanded(child: Text(label)),
+        Expanded(
+          child: AnimatedSwitcher(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 120),
+            layoutBuilder: (current, old) => Stack(
+              alignment: AlignmentDirectional.centerStart,
+              children: [...old, ?current],
+            ),
+            child: Text(label, key: ValueKey(label)),
+          ),
+        ),
         control,
       ],
     ),
@@ -96,15 +107,24 @@ class _ControlsState extends State<ControlsPage> {
                   ),
                   ListenableBuilder(
                     listenable: reminder,
-                    builder: (_, _) => reminder.value
-                        ? Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            child: NeoSlider.controlled(
-                              controller: minutes,
-                              semanticLabel: 'Minutes before event',
-                            ),
-                          )
-                        : const SizedBox.shrink(),
+                    builder: (_, _) => AnimatedSize(
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 200),
+                      curve: Curves.easeInOut,
+                      child: reminder.value
+                          ? Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                              ),
+                              child: NeoSlider.controlled(
+                                controller: minutes,
+                                divisions: 4,
+                                semanticLabel: 'Minutes before event',
+                              ),
+                            )
+                          : const SizedBox.shrink(),
+                    ),
                   ),
                 ],
               ),
@@ -133,7 +153,10 @@ class _ControlsState extends State<ControlsPage> {
             ),
             const SizedBox(height: 24),
             Center(
-              child: NeoButton(label: 'Reset event', onPressed: reset),
+              child: NeoButtonSurface(
+                lightGlass: true,
+                child: NeoButton(label: 'Reset event', onPressed: reset),
+              ),
             ),
           ],
         ),

@@ -64,8 +64,16 @@ class _ButtonsPageState extends State<ButtonsPage> {
                   liveRegion: true,
                   child: ValueListenableBuilder<String>(
                     valueListenable: result,
-                    builder: (_, text, _) =>
-                        Text(text, textAlign: TextAlign.center),
+                    builder: (_, text, _) => AnimatedSwitcher(
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 180),
+                      child: Text(
+                        text,
+                        key: ValueKey(text),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -166,7 +174,7 @@ class _PaletteCardState extends State<_PaletteCard> {
                 child: NeoButton.icon(
                   key: ValueKey(page),
                   style: NeoButtonStyle.clearGlass,
-                  foregroundColor: Colors.black,
+                  foregroundColor: Colors.white,
                   label: liked ? 'Remove favorite' : 'Favorite',
                   icon: liked ? Icons.favorite : Icons.favorite_border,
                   onPressed: () => setState(() {

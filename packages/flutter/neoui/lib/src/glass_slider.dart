@@ -121,7 +121,7 @@ class _GlassSliderState extends State<GlassSlider>
       return;
     }
     _from = _shown;
-    _set(d.localPosition);
+    _set(d.localPosition, tap: true);
     _travel.forward(from: 0).whenComplete(_release);
   }
 
@@ -179,10 +179,17 @@ class _GlassSliderState extends State<GlassSlider>
     super.dispose();
   }
 
-  void _set(Offset local) {
+  void _set(Offset local, {bool tap = false}) {
     final value = _scale.valueAt(_geometry.fractionAt(local));
     if (value == widget.value) return;
-    if (widget.divisions != null) HapticFeedback.selectionClick();
+    if (widget.divisions != null) {
+      HapticFeedback.selectionClick();
+      if (!tap && !MediaQuery.disableAnimationsOf(context)) {
+        _from = _shown;
+        _travel.value = 0;
+        _travel.animateTo(1, duration: const Duration(milliseconds: 115));
+      }
+    }
     widget.onChanged?.call(value);
   }
 
@@ -319,35 +326,59 @@ class _GlassSliderState extends State<GlassSlider>
                           : constraints.maxWidth;
                       return AnimatedBuilder(
                         animation: Listenable.merge([_press, _travel]),
-                        builder: (context, _) => SliderTrack(
-                          geometry: _geometry,
-                          thumbBuilder: (_, thumb) => MovingLens(
-                            pressed: _press.value,
-                            position:
-                                (_geometry.rtl ? -1 : 1) *
-                                _geometry.centre(_shown),
-                            slider: true,
-                            track: (
+                        builder: (context, _) => Stack(
+                          clipBehavior: Clip.none,
+                          fit: StackFit.expand,
+                          children: [
+                            if (widget.divisions != null && !_vertical)
+                              for (int i = 0; i <= widget.divisions!; i++)
+                                Positioned(
+                                  left:
+                                      _geometry.centre(i / widget.divisions!) -
+                                      2,
+                                  top: constraints.maxHeight / 2 + 8,
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurface
+                                          .withValues(alpha: .18),
+                                    ),
+                                    child: const SizedBox.square(dimension: 4),
+                                  ),
+                                ),
+                            SliderTrack(
+                              geometry: _geometry,
+                              thumbBuilder: (_, thumb) => MovingLens(
+                                pressed: _press.value,
+                                position:
+                                    (_geometry.rtl ? -1 : 1) *
+                                    _geometry.centre(_shown),
+                                slider: true,
+                                track: (
+                                  active: active,
+                                  inactive: inactive,
+                                  rtl: _geometry.rtl,
+                                  before: _geometry.centre(_shown),
+                                  after: _length - _geometry.centre(_shown),
+                                ),
+                                child: const DecoratedBox(
+                                  decoration: ShapeDecoration(
+                                    shape: StadiumBorder(),
+                                    color: GlassColors.thumb,
+                                  ),
+                                ),
+                              ),
+                              fillFrom: null,
+                              fillTo: _shown,
+                              thumbs: [_shown],
+                              pressed: [_press.value],
                               active: active,
                               inactive: inactive,
-                              rtl: _geometry.rtl,
-                              before: _geometry.centre(_shown),
-                              after: _length - _geometry.centre(_shown),
+                              mode: widget.mode,
                             ),
-                            child: const DecoratedBox(
-                              decoration: ShapeDecoration(
-                                shape: StadiumBorder(),
-                                color: GlassColors.thumb,
-                              ),
-                            ),
-                          ),
-                          fillFrom: null,
-                          fillTo: _shown,
-                          thumbs: [_shown],
-                          pressed: [_press.value],
-                          active: active,
-                          inactive: inactive,
-                          mode: widget.mode,
+                          ],
                         ),
                       );
                     },

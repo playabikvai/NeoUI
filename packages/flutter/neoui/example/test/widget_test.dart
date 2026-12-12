@@ -1,3 +1,4 @@
+import 'package:neoui/src/segments.dart';
 import 'package:neoui/src/group_surface.dart';
 import "package:neoui/src/moving_lens.dart";
 import 'package:flutter_test/flutter_test.dart';
@@ -21,6 +22,28 @@ void main() {
     await tester.tapAt(stepper.centerRight - const Offset(16, 0));
     await tester.pumpAndSettle();
     expect(find.text('Guests · 3'), findsOneWidget);
+    final minus = stepper.centerLeft + const Offset(15, 0);
+    final hold = await tester.startGesture(minus);
+    await tester.pump(const Duration(milliseconds: 550));
+    await tester.pump(const Duration(milliseconds: 160));
+    await hold.up();
+    await tester.pumpAndSettle();
+    expect(find.text('Guests · 1'), findsOneWidget);
+    await tester.tapAt(minus);
+    await tester.pumpAndSettle();
+    expect(find.text('Guests · 1'), findsOneWidget);
+    await tester.tapAt(stepper.centerRight - const Offset(16, 0));
+    await tester.pumpAndSettle();
+    final slider = find.byType(NeoSlider);
+    expect(tester.widget<NeoSlider>(slider).divisions, 4);
+    final rect = tester.getRect(slider);
+    for (final i in [0, 1, 2, 3, 4, 1]) {
+      await tester.tapAt(
+        Offset(rect.left + 2 + (rect.width - 4) * i / 4, rect.center.dy),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.widget<NeoSlider>(slider).value, 15 * i);
+    }
     await tester.tap(find.text('Never'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 150));
@@ -38,6 +61,11 @@ void main() {
     await tester.tap(find.text('Event color'));
     await tester.pumpAndSettle();
     expect(find.text('Spectrum'), findsWidgets);
+    final strip = find.ancestor(
+      of: find.text('Grid').first,
+      matching: find.byWidgetPredicate((w) => w is GlassSegmentedControl),
+    );
+    expect(tester.widget<GlassSegmentedControl>(strip).capsule, isTrue);
     expect(find.text('100%'), findsOneWidget);
     await tester.tap(find.text('Sliders').last);
     await tester.pumpAndSettle();
@@ -182,7 +210,7 @@ void main() {
       final oldSize = tester.widget<Text>(find.text('Plain')).style!.fontSize!;
       await tester.tap(find.text('XL'));
       await tester.pump();
-      expect(find.text('Plain'), findsNWidgets(2));
+      expect(find.text('Plain'), findsOneWidget);
       await tester.pumpAndSettle();
       expect(
         tester.widget<Text>(find.text('Plain')).style!.fontSize!,

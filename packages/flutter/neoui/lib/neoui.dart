@@ -1,3 +1,4 @@
+import 'src/stepper.dart';
 import 'src/presentations.dart';
 import 'src/group_surface.dart';
 import 'src/button_motion.dart';
@@ -109,6 +110,34 @@ class _Joined extends InheritedWidget {
   bool updateShouldNotify(_Joined old) => scale != old.scale;
 }
 
+const _heights = [28.0, 32.0, 38.0, 46.0, 54.0];
+
+class _ButtonResize extends StatelessWidget {
+  const _ButtonResize({required this.size, required this.child});
+  final NeoButtonSize size;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) {
+    final target = _heights[size.index];
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: target),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 240),
+      curve: Curves.easeInOutCubic,
+      child: child,
+      builder: (_, height, button) {
+        final factor = height / target;
+        return Align(
+          widthFactor: factor,
+          heightFactor: factor,
+          child: Transform.scale(scale: factor, child: button),
+        );
+      },
+    );
+  }
+}
+
 class NeoButton extends StatelessWidget {
   const NeoButton({
     super.key,
@@ -158,18 +187,14 @@ class NeoButton extends StatelessWidget {
       buoyant: style == NeoButtonStyle.clearGlass,
       child: joined != null || _only
           ? surface
-          : AnimatedSize(
-              duration: MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
-              clipBehavior: Clip.none,
+          : _ButtonResize(
+              size: size,
               child: AnimatedSwitcher(
                 duration: MediaQuery.disableAnimationsOf(context)
                     ? Duration.zero
                     : const Duration(milliseconds: 180),
                 child: KeyedSubtree(
-                  key: ValueKey((size, onPressed != null, _glass(context))),
+                  key: ValueKey((onPressed != null, _glass(context))),
                   child: onPressed != null
                       ? surface
                       : ColorFiltered(
@@ -206,7 +231,7 @@ class NeoButton extends StatelessWidget {
   Widget _surface(BuildContext context) {
     final enabled = onPressed != null;
     final accent = tint ?? Theme.of(context).colorScheme.primary;
-    final height = const [28.0, 32.0, 38.0, 46.0, 54.0][size.index];
+    final height = _heights[size.index];
     if (context.dependOnInheritedWidgetOfExactType<_Joined>() != null) {
       return SizedBox(
         width: height * 1.26,
@@ -277,7 +302,7 @@ class NeoButton extends StatelessWidget {
     final fixedGlass = surface?.lightGlass ?? false;
     final wideProminent =
         prominent && !_only && (fixedGlass || leading != null);
-    final light = Theme.of(context).brightness == Brightness.light;
+
     if (wideProminent ||
         _glass(context) &&
             (clear || flat && (prominent || style == NeoButtonStyle.glass))) {
@@ -285,10 +310,7 @@ class NeoButton extends StatelessWidget {
           foregroundColor ??
           (prominent
               ? Colors.white
-              : tint ??
-                    (fixedGlass
-                        ? Colors.black
-                        : Theme.of(context).colorScheme.onSurface));
+              : tint ?? Theme.of(context).colorScheme.onSurface);
       final content = Container(
         height: height,
         width: wideProminent
@@ -393,86 +415,34 @@ class NeoButton extends StatelessWidget {
           child: Opacity(opacity: enabled ? 1 : .45, child: content),
         );
       }
-      // A uniform white backing has no contrast for the refraction shader.
-      if (!prominent && (fixedGlass || (flat && !_only))) {
-        final lens = fixedGlass && (!clear || _only);
-        final dark = !light && !fixedGlass;
-        return Opacity(
-          opacity: enabled ? 1 : .45,
-          child: DecoratedBox(
-            decoration: ShapeDecoration(
-              shape: StadiumBorder(
-                side: BorderSide(
-                  color: dark
-                      ? const Color(0x42ffffff)
-                      : clear
-                      ? const Color(0x40868d9a)
-                      : const Color(0xc0ffffff),
-                  width: .8,
-                ),
-              ),
-              gradient: lens
-                  ? RadialGradient(
-                      center: const Alignment(0, -.1),
-                      radius: _only ? .57 : 1.02,
-                      stops: const [0, .65, .87, 1],
-                      colors: _only
-                          ? const [
-                              Color(0x72ffffff),
-                              Color(0x94ffffff),
-                              Color(0x58e8ffff),
-                              Color(0xe6ffffff),
-                            ]
-                          : const [
-                              Color(0xfff8fafc),
-                              Color(0xffe8edf4),
-                              Color(0xffcfd7e3),
-                              Color(0xffffffff),
-                            ],
-                    )
-                  : LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: dark
-                          ? const [Color(0xff48484b), Color(0xff343437)]
-                          : clear
-                          ? const [
-                              Color(0xffffffff),
-                              Color(0xfff7f9fc),
-                              Color(0xffffffff),
-                            ]
-                          : const [
-                              Color(0xfff5f6fa),
-                              Color(0xffe2e6ed),
-                              Color(0xffeff1f6),
-                            ],
-                    ),
-              shadows: [
-                BoxShadow(
-                  color: clear
-                      ? const Color(0x190c2440)
-                      : const Color(0x260d203b),
-                  blurRadius: clear ? 5 : 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: content,
-          ),
-        );
-      }
       // Keep glass local to the capsule. The outer controller owns all motion.
       return Opacity(
         opacity: enabled ? 1 : .45,
         child: RepaintBoundary(
           child: glass.LiquidGlass(
             adaptiveForeground: false,
+            mode: glass.GlassRenderMode.shader,
             glass: clear
                 ? glass.Glass.clear
                 : prominent
                 ? glass.Glass.regular.tint(accent)
                 : glass.Glass.regular,
-            child: content,
+            child: _only
+                ? content
+                : DecoratedBox(
+                    decoration: ShapeDecoration(
+                      shape: StadiumBorder(
+                        side: BorderSide(
+                          width: .7,
+                          color: Theme.of(context).colorScheme.onSurface
+                              .withValues(alpha: clear ? .1 : .06),
+                        ),
+                      ),
+                      color: Theme.of(context).colorScheme.onSurface
+                          .withValues(alpha: clear ? .035 : .085),
+                    ),
+                    child: content,
+                  ),
           ),
         ),
       );
@@ -672,12 +642,14 @@ class NeoSlider extends StatelessWidget {
     Key? key,
     required NeoSliderController controller,
     String? semanticLabel,
+    int? divisions,
   }) => ListenableBuilder(
     key: key,
     listenable: controller,
     builder: (_, _) => NeoSlider(
       value: controller.value,
       min: controller.min,
+      divisions: divisions,
       max: controller.max,
       semanticLabel: semanticLabel,
       onChanged: controller.enabled ? controller.setValue : null,
@@ -691,8 +663,11 @@ class NeoSlider extends StatelessWidget {
     this.min = 0,
     this.max = 1,
     this.semanticLabel,
-  }) : assert(min < max),
+    this.divisions,
+  }) : assert(divisions == null || divisions > 0),
+       assert(min < max),
        assert(value >= min && value <= max);
+  final int? divisions;
   final double value;
   final double min;
   final double max;
@@ -704,6 +679,7 @@ class NeoSlider extends StatelessWidget {
       ? Semantics(
           label: semanticLabel,
           child: GlassSlider(
+            divisions: divisions,
             tint: const Color(0xffffbf00),
             min: min,
             max: max,
@@ -714,6 +690,7 @@ class NeoSlider extends StatelessWidget {
       : _bridge(
           context,
           cn.CNSlider(
+            step: divisions == null ? null : (max - min) / divisions!,
             min: min,
             max: max,
             value: value,
@@ -848,7 +825,7 @@ class NeoStepper extends StatelessWidget {
           enabled: onChanged != null,
           onChanged: (v) => onChanged?.call(v),
         )
-      : glass.GlassStepper(
+      : GlassStepper(
           value: value,
           min: min,
           max: max,
@@ -917,9 +894,20 @@ class NeoPopUpButton<T extends Object> extends StatelessWidget {
             semanticLabel: semanticLabel,
             onChanged: (v) => onChanged?.call(v),
           )
-        : AnchorMenu<T>(
+        : _glass(context)
+        ? PackagePicker<T>(
             items: items,
             value: value,
+            onChanged: onChanged,
+            semanticLabel: semanticLabel,
+          )
+        : glass.GlassPicker<T>(
+            items: [
+              for (final e in items.entries)
+                glass.GlassPickerItem(value: e.key, label: e.value),
+            ],
+            mode: glass.GlassRenderMode.material,
+            selected: value,
             onChanged: onChanged,
             semanticLabel: semanticLabel,
           );

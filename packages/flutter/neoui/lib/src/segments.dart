@@ -47,6 +47,7 @@ class GlassSegmentedControl<T> extends StatefulWidget {
     required this.onChanged,
     this.mode,
     this.trackHeight,
+    this.capsule = false,
   }) : assert(segments.length >= 2, 'Needs at least two segments.');
 
   /// The segments, in reading order.
@@ -66,6 +67,7 @@ class GlassSegmentedControl<T> extends StatefulWidget {
   /// UIColorPickerViewController is 30.67 (measured). The Material path
   /// ignores it.
   final double? trackHeight;
+  final bool capsule;
 
   /// The control's height on every path, for layouts of a fixed extent
   /// (a pinned sliver header, say).
@@ -264,9 +266,11 @@ class _GlassSegmentedControlState<T> extends State<GlassSegmentedControl<T>>
               height: widget.trackHeight ?? ControlMetrics.segmentedHeight,
               child: DecoratedBox(
                 decoration: ShapeDecoration(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(11),
-                  ),
+                  shape: widget.capsule
+                      ? const StadiumBorder()
+                      : RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(11),
+                        ),
                   color: track,
                 ),
                 child: AnimatedBuilder(
@@ -294,7 +298,13 @@ class _GlassSegmentedControlState<T> extends State<GlassSegmentedControl<T>>
                           child: DecoratedBox(
                             decoration: BoxDecoration(
                               color: thumb.withValues(alpha: .94),
-                              borderRadius: BorderRadius.circular(8),
+                              borderRadius: BorderRadius.circular(
+                                widget.capsule
+                                    ? (widget.trackHeight ??
+                                              ControlMetrics.segmentedHeight) /
+                                          2
+                                    : 8,
+                              ),
                               border: Border.all(
                                 color: const Color(0x6AFFFFFF),
                                 width: .7,

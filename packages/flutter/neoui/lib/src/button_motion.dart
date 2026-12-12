@@ -31,15 +31,23 @@ class _ButtonMotionState extends State<ButtonMotion>
     vsync: this,
     motion: GlassConstants.standard.motion,
   );
+  bool held = false;
   void _resizeGroup() {
     final scale = widget.groupScale;
-    if (scale != null) scale.value = 1 + press.amount * strength;
+    if (scale == null) return;
+    // Keep a short tap from deforming the join during the gap spring.
+    if (pointer != null && light.value > .55) held = true;
+    if (held) scale.value = 1 + press.amount * strength;
+    if (press.amount == 0) held = false;
   }
 
   @override
   void initState() {
     super.initState();
-    if (widget.groupScale != null) press.addListener(_resizeGroup);
+    if (widget.groupScale != null) {
+      press.addListener(_resizeGroup);
+      light.addListener(_resizeGroup);
+    }
   }
 
   late final light = AnimationController(

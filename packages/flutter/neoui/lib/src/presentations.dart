@@ -6,15 +6,17 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/physics.dart' show SpringSimulation;
 import 'package:cupertino_ui/cupertino_ui.dart'
-    show
-        CupertinoIcons,
-        CupertinoTheme,
-        CupertinoThemeData,
-        CupertinoTextThemeData;
+    show CupertinoTheme, CupertinoThemeData, CupertinoTextThemeData;
 import 'package:material_ui/material_ui.dart';
 import 'package:adaptive_liquid_glass/src/menu/menu_metrics.dart';
 import 'package:adaptive_liquid_glass/src/color_picker/color_swatch_dot.dart';
-import 'package:adaptive_liquid_glass/src/color_picker/glass_color_picker_panel.dart';
+
+import 'color_panel.dart';
+
+import 'package:adaptive_liquid_glass/src/menu/glass_menu_anchor.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
+import 'package:adaptive_liquid_glass/adaptive_liquid_glass.dart' as glass;
+
 import 'package:adaptive_liquid_glass/src/color_picker/eyedropper.dart';
 import 'package:adaptive_liquid_glass/adaptive_liquid_glass.dart'
     show GlassRenderMode;
@@ -60,17 +62,6 @@ class ColorControl extends StatelessWidget {
                 child: Container(
                   constraints: const BoxConstraints(maxWidth: 440),
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: Theme.of(sheet).brightness == Brightness.dark
-                          ? const [Color(0xfa303033), Color(0xfc222225)]
-                          : const [Color(0xfafafafd), Color(0xfcf0f0f5)],
-                    ),
-                    border: Border.all(
-                      color: const Color(0x40ffffff),
-                      width: .7,
-                    ),
                     boxShadow: const [
                       BoxShadow(
                         color: Color(0x24000000),
@@ -78,33 +69,53 @@ class ColorControl extends StatelessWidget {
                         offset: Offset(0, 6),
                       ),
                     ],
-                    borderRadius: BorderRadius.circular(32),
+                    borderRadius: BorderRadius.circular(36),
                   ),
                   clipBehavior: Clip.antiAlias,
-                  child: Material(
-                    type: MaterialType.transparency,
-                    child: CupertinoTheme(
-                      data: CupertinoThemeData(
-                        brightness: Theme.of(sheet).brightness,
-                        textTheme: CupertinoTextThemeData(
-                          textStyle: Theme.of(sheet).textTheme.bodyLarge!
-                              .copyWith(
-                                fontFamily: 'Roboto',
-                                color: Theme.of(sheet).colorScheme.onSurface,
-                              ),
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: Theme.of(sheet).brightness == Brightness.dark
+                              ? const [Color(0xad353539), Color(0xbc19191b)]
+                              : const [Color(0xcdfafafd), Color(0xddf0f0f5)],
+                        ),
+                        borderRadius: BorderRadius.circular(36),
+                        border: Border.all(
+                          color: const Color(0x38ffffff),
+                          width: .7,
                         ),
                       ),
-                      child: GlassColorPickerPanel(
-                        value: current,
-                        supportsOpacity: supportsOpacity,
-                        title: Text(label),
-                        mode: GlassRenderMode.shader,
-                        onChanged: (c) {
-                          current = c;
-                          if (context.mounted) onChanged?.call(c);
-                        },
-                        onClose: () => Navigator.pop(sheet),
-                        onEyedropper: () => Navigator.pop(sheet, true),
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: CupertinoTheme(
+                          data: CupertinoThemeData(
+                            brightness: Theme.of(sheet).brightness,
+                            textTheme: CupertinoTextThemeData(
+                              textStyle: Theme.of(sheet).textTheme.bodyLarge!
+                                  .copyWith(
+                                    color: Theme.of(sheet)
+                                        .colorScheme
+                                        .onSurface,
+                                  ),
+                            ),
+                          ),
+                          child: GlassColorPickerPanel(
+                            value: current,
+                            supportsOpacity: supportsOpacity,
+                            title: Text(label),
+                            mode: GlassRenderMode.shader,
+                            onChanged: (c) {
+                              current = c;
+                              if (context.mounted) onChanged?.call(c);
+                            },
+                            onClose: () => Navigator.pop(sheet),
+                            onEyedropper: () => Navigator.pop(sheet, true),
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -202,8 +213,10 @@ class _WellPressState extends State<_WellPress>
   );
 }
 
-class AnchorMenu<T extends Object> extends StatefulWidget {
-  const AnchorMenu({
+// The package picker uses this anchor internally, but does not expose its
+// controller. Attach it here so Android Back closes only the overlay.
+class PackagePicker<T extends Object> extends StatefulWidget {
+  const PackagePicker({
     super.key,
     required this.items,
     required this.value,
@@ -215,245 +228,92 @@ class AnchorMenu<T extends Object> extends StatefulWidget {
   final ValueChanged<T>? onChanged;
   final String? semanticLabel;
   @override
-  State<AnchorMenu<T>> createState() => _AnchorMenuState<T>();
+  State<PackagePicker<T>> createState() => _PackagePickerState<T>();
 }
 
-class _AnchorMenuState<T extends Object> extends State<AnchorMenu<T>> {
-  bool showing = false;
-  Future<void> _show() async {
-    if (showing) return;
-    final nav = Navigator.of(context);
-    final box = context.findRenderObject()! as RenderBox;
-    final rtl = Directionality.of(context) == TextDirection.rtl;
-    final origin = box.localToGlobal(
-      Offset(rtl ? 18 : box.size.width - 18, box.size.height / 2),
-      ancestor: nav.overlay!.context.findRenderObject(),
-    );
-    final items = widget.items;
-    final selected = widget.value;
-    final row = math.max(
-      MenuMetrics.rowHeight,
-      MediaQuery.textScalerOf(context).scale(17) + 18,
-    );
-    final route = PageRouteBuilder<T>(
-      opaque: false,
-      barrierDismissible: true,
-      barrierLabel: 'Dismiss',
-      transitionDuration: _open,
-      reverseTransitionDuration: const Duration(milliseconds: 240),
-      pageBuilder: (sheet, _, _) => RepaintBoundary(
-        child: Material(
-          type: MaterialType.transparency,
-          child: ListView(
-            primary: false,
-            padding: const EdgeInsets.symmetric(
-              vertical: MenuMetrics.verticalPadding,
-            ),
-            itemExtent: row,
-            children: [
-              for (final e in items.entries)
-                Semantics(
-                  button: true,
-                  selected: e.key == selected,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => Navigator.pop(sheet, e.key),
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: MenuMetrics.checkLabelStart,
-                          child: e.key == selected
-                              ? const Icon(
-                                  CupertinoIcons.check_mark,
-                                  size: MenuMetrics.checkSize,
-                                )
-                              : null,
-                        ),
-                        Expanded(
-                          child: Text(
-                            e.value,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: MenuMetrics.fontSize,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-      transitionsBuilder: (sheet, a, _, child) {
-        final screen = MediaQuery.sizeOf(sheet);
-        final inset = MediaQuery.paddingOf(sheet);
-        const margin = MenuMetrics.screenMargin;
-        final w = math.min(MenuMetrics.width, screen.width - 2 * margin);
-        final h = math.min(
-          items.length * row + MenuMetrics.verticalPadding * 2,
-          screen.height - inset.vertical - 2 * margin,
-        );
-        final x = (origin.dx - (rtl ? 18 : w - 18)).clamp(
-          margin,
-          screen.width - w - margin,
-        );
-        final y = (origin.dy - 18).clamp(
-          inset.top + margin,
-          math.max(
-            inset.top + margin,
-            screen.height - inset.bottom - h - margin,
-          ),
-        );
-        final t = a.value;
-        final p = _progress(const Interval(.07, 1).transform(t));
-        final bulge = math.sin(p * math.pi);
-        final rise = math.sin(math.pi * t);
-        final alpha = const Interval(
-          .17,
-          .64,
-          curve: Curves.easeOut,
-        ).transform(t);
-        final target = Rect.fromLTWH(x, y.toDouble(), w, h);
-        final centre = Offset.lerp(origin, target.center, p)!;
-        final rect = Rect.fromCenter(
-          center: centre,
-          width: 36 + (w - 36) * p - 10 * bulge,
-          height: 36 + (h - 36) * p + 8 * bulge,
-        );
-        final radius = math.min(
-          rect.shortestSide / 2,
-          18 + (MenuMetrics.cornerRadius - 18) * p + 23 * rise,
-        );
-        final scheme = Theme.of(sheet).colorScheme;
-        return Stack(
-          children: [
-            Positioned.fromRect(
-              rect: rect,
-              child: Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      Color.lerp(
-                        scheme.surface,
-                        scheme.onSurface,
-                        .045,
-                      )!.withValues(alpha: .88),
-                      scheme.surface.withValues(alpha: .92),
-                    ],
-                  ),
-                  border: Border.all(
-                    width: .65,
-                    color: const Color(0x38ffffff),
-                  ),
-                  borderRadius: BorderRadius.circular(radius),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x24000000),
-                      blurRadius: 18,
-                      offset: Offset(0, 6),
-                    ),
-                  ],
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Positioned.fill(
-                      child: BackdropFilter(
-                        filter: ImageFilter.blur(sigmaX: 7, sigmaY: 7),
-                        child: const SizedBox.expand(),
-                      ),
-                    ),
-                    if (t < .12)
-                      Opacity(
-                        opacity: 1 - t / .12,
-                        child: const Icon(CupertinoIcons.ellipsis, size: 18),
-                      ),
-                    if (alpha > 0)
-                      IgnorePointer(
-                        ignoring: alpha < .8,
-                        child: OverflowBox(
-                          minWidth: w,
-                          maxWidth: w,
-                          minHeight: h,
-                          maxHeight: h,
-                          alignment: rtl
-                              ? Alignment.topLeft
-                              : Alignment.topRight,
-                          child: Transform.scale(
-                            scale: .94 + .06 * p,
-                            alignment: rtl
-                                ? Alignment.topLeft
-                                : Alignment.topRight,
-                            child: SizedBox(
-                              width: w,
-                              height: h,
-                              child: Opacity(
-                                opacity: alpha,
-                                child: ImageFiltered(
-                                  enabled: alpha < 1,
-                                  imageFilter: ImageFilter.blur(
-                                    sigmaX: 4 * (1 - alpha),
-                                    sigmaY: 4 * (1 - alpha),
-                                  ),
-                                  child: child,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        );
+class _PackagePickerState<T extends Object> extends State<PackagePicker<T>> {
+  final controller = glass.GlassMenuController();
+  LocalHistoryEntry? entry;
+  void open() {
+    if (entry != null || controller.isOpen) return;
+    final route = ModalRoute.of(context);
+    controller.open();
+    if (route == null || !controller.isOpen) return;
+    entry = LocalHistoryEntry(
+      impliesAppBarDismissal: false,
+      onRemove: () {
+        entry = null;
+        if (mounted && controller.isOpen) controller.close();
       },
     );
-    setState(() => showing = true);
-    final result = await nav.push(route);
-    if (mounted && result != null && result != selected)
-      widget.onChanged?.call(result);
-    await route.completed;
-    if (mounted) setState(() => showing = false);
+    route.addLocalHistoryEntry(entry!);
   }
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    label: widget.semanticLabel,
-    enabled: widget.onChanged != null,
-    child: GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: widget.onChanged == null ? null : _show,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            widget.items[widget.value]!,
-            style: TextStyle(color: Theme.of(context).colorScheme.primary),
+  void dispose() {
+    final previous = entry;
+    if (previous != null)
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        previous.remove();
+      });
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = widget.onChanged != null;
+    final scheme = Theme.of(context).colorScheme;
+    final color = enabled
+        ? scheme.primary
+        : scheme.onSurface.withValues(alpha: .4);
+    return GlassMenuAnchor(
+      controller: controller,
+      mode: GlassRenderMode.shader,
+      placement: glass.GlassMenuPlacement.centred,
+      items: [
+        for (final e in widget.items.entries)
+          glass.GlassMenuItem(
+            label: e.value,
+            checked: e.key == widget.value,
+            onSelected: enabled ? () => widget.onChanged?.call(e.key) : null,
           ),
-          const SizedBox(width: 8),
-          Opacity(
-            opacity: showing ? 0 : 1,
-            child: Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Theme.of(context).colorScheme.onSurface
-                    .withValues(alpha: .08),
+      ],
+      builder: (context, _) {
+        // The opener remounts after selection or outside dismissal.
+        if (entry != null && !controller.isOpen) {
+          final previous = entry;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && previous == entry) previous?.remove();
+          });
+        }
+        return Semantics(
+          button: true,
+          enabled: enabled,
+          label: widget.semanticLabel,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: enabled ? open : null,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    widget.items[widget.value]!,
+                    style: TextStyle(fontSize: 17, color: color),
+                  ),
+                  const SizedBox(width: 5),
+                  Icon(
+                    CupertinoIcons.chevron_up_chevron_down,
+                    size: 13,
+                    color: color,
+                  ),
+                ],
               ),
-              child: const Icon(CupertinoIcons.ellipsis, size: 18),
             ),
           ),
-        ],
-      ),
-    ),
-  );
+        );
+      },
+    );
+  }
 }
