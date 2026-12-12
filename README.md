@@ -83,16 +83,14 @@ The proposed architecture shares design values and behavior specifications. Each
 | Target | Proposed approach |
 | --- | --- |
 | Flutter · Dart | First Android gallery and rendering comparison |
-| Android · Kotlin / Java | Compose controls and interoperability with Android Views |
+| Android · Kotlin / Java | Native controls for Kotlin and Java |
 | Web · JavaScript / TypeScript | CSS foundations with optional Web Components for advanced effects |
 | React Native · JavaScript / TypeScript | Native controls with optional blur and animation libraries |
-| Desktop · C# / C++ | Evaluate Avalonia and Qt Quick independently |
+| Desktop · C# / C++ | Keyboard navigation and resizable layouts |
 
 iOS app development is outside the current scope.
 
-## Research and participation
-
-We’re evaluating [Adaptive Liquid Glass](https://pub.dev/packages/adaptive_liquid_glass) for Android rendering, [Cupertino Native Better](https://pub.dev/packages/cupertino_native_better) for fallback patterns and [LiquidGlass.dev](https://liquidglass.dev/) for web effects. These are research candidates. Adoption depends on performance, accessibility, compatibility and license review.
+## Contributing
 
 [Open an issue](https://github.com/playabikvai/NeoUI/issues) in English or Persian to suggest a component or library. Include the target platform, a concrete interaction and how it should behave when visual effects are disabled.
 
