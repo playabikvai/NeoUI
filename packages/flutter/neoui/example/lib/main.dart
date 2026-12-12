@@ -19,12 +19,28 @@ class Gallery extends StatefulWidget {
   State<Gallery> createState() => _GalleryState();
 }
 
-class _GalleryState extends State<Gallery> {
+class _GalleryState extends State<Gallery> with SingleTickerProviderStateMixin {
+  late final AnimationController restore = AnimationController.unbounded(
+    vsync: this,
+    value: 36,
+  )..addListener(() => size.value = restore.value);
+  void resetTitle(BuildContext context) {
+    restore.value = size.value;
+    restore.animateTo(
+      36,
+      duration: MediaQuery.maybeOf(context)?.disableAnimations == true
+          ? Duration.zero
+          : const Duration(milliseconds: 360),
+      curve: Curves.easeInOutCubic,
+    );
+  }
+
   bool glass = true;
   bool switchValue = true;
   final size = ValueNotifier<double>(36);
   @override
   void dispose() {
+    restore.dispose();
     size.dispose();
     super.dispose();
   }
@@ -39,6 +55,8 @@ class _GalleryState extends State<Gallery> {
 
   late final light = palette(Brightness.light), dark = palette(Brightness.dark);
   ThemeData palette(Brightness brightness) => ThemeData(
+    fontFamily: 'SFDisplay',
+    fontFamilyFallback: const ['SFArabic'],
     colorScheme: ColorScheme.fromSeed(
       seedColor: const Color(0xff007aff),
       brightness: brightness,
@@ -59,7 +77,8 @@ class _GalleryState extends State<Gallery> {
   Widget build(BuildContext context) => MaterialApp(
     title: "NeoUI",
     debugShowCheckedModeBanner: false,
-    themeAnimationDuration: Duration.zero,
+    themeAnimationDuration: const Duration(milliseconds: 240),
+    themeAnimationCurve: Curves.easeInOut,
     theme: light,
     darkTheme: dark,
     themeMode: mode,
@@ -79,17 +98,7 @@ class _GalleryState extends State<Gallery> {
                 children: [
                   SizedBox(
                     height: 60,
-                    child: Center(
-                      child: sized(
-                        (scale) => Text(
-                          'NeoUI',
-                          style: TextStyle(
-                            fontSize: scale,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
+                    child: Center(child: sized((scale) => _Title(scale))),
                   ),
                   const SizedBox(height: 24),
                   const _Heading('Appearance'),
@@ -98,10 +107,13 @@ class _GalleryState extends State<Gallery> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        NeoSegmentedControl(
-                          labels: const ['Light', 'Dark', 'Auto'],
-                          selectedIndex: modes.indexOf(mode),
-                          onChanged: (i) => setState(() => mode = modes[i]),
+                        _ModeFade(
+                          glass: glass,
+                          child: NeoSegmentedControl(
+                            labels: const ['Light', 'Dark', 'Auto'],
+                            selectedIndex: modes.indexOf(mode),
+                            onChanged: (i) => setState(() => mode = modes[i]),
+                          ),
                         ),
                         const SizedBox(height: 12),
                         const Divider(height: 16),
@@ -140,11 +152,13 @@ class _GalleryState extends State<Gallery> {
                           child: Stack(
                             alignment: Alignment.center,
                             children: [
-                              if (glass)
-                                Positioned(
-                                  left: 0,
-                                  right: 0,
-                                  top: 29,
+                              Positioned(
+                                left: 0,
+                                right: 0,
+                                top: 29,
+                                child: AnimatedOpacity(
+                                  opacity: glass ? 1 : 0,
+                                  duration: const Duration(milliseconds: 180),
                                   child: IgnorePointer(
                                     child: Row(
                                       mainAxisAlignment:
@@ -162,13 +176,20 @@ class _GalleryState extends State<Gallery> {
                                     ),
                                   ),
                                 ),
+                              ),
                               sized(
-                                (scale) => NeoSlider(
-                                  min: 24,
-                                  max: 48,
-                                  value: scale,
-                                  semanticLabel: 'Title size',
-                                  onChanged: (v) => size.value = v,
+                                (scale) => _ModeFade(
+                                  glass: glass,
+                                  child: NeoSlider(
+                                    min: 24,
+                                    max: 48,
+                                    value: scale,
+                                    semanticLabel: 'Title size',
+                                    onChanged: (v) {
+                                      restore.stop();
+                                      size.value = v;
+                                    },
+                                  ),
                                 ),
                               ),
                             ],
@@ -195,7 +216,7 @@ class _GalleryState extends State<Gallery> {
                             onPressed: () => setState(() {
                               glass = true;
                               switchValue = true;
-                              size.value = 36;
+                              resetTitle(context);
                               mode = ThemeMode.light;
                             }),
                           ),
@@ -276,11 +297,55 @@ class _Panel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
-      color: Theme.of(context).brightness == Brightness.dark
-          ? const Color(0xff1c1c1e)
-          : const Color(0xffffffff),
+      color: Theme.of(context).colorScheme.surface,
       borderRadius: BorderRadius.circular(26),
     ),
     child: Padding(padding: padding, child: child),
+  );
+}
+
+class _ModeFade extends StatelessWidget {
+  const _ModeFade({required this.glass, required this.child});
+  final bool glass;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+    duration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 200),
+    child: NeoTheme(key: ValueKey(glass), glassEnabled: glass, child: child),
+  );
+}
+
+class _Title extends StatefulWidget {
+  const _Title(this.size);
+  final double size;
+  @override
+  State<_Title> createState() => _TitleState();
+}
+
+class _TitleState extends State<_Title> {
+  int generation = 0;
+  @override
+  void didUpdateWidget(_Title old) {
+    super.didUpdateWidget(old);
+    // Crossfade jumps without stacking copies on every small slider update.
+    if ((old.size - widget.size).abs() >= 3) generation++;
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+    duration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 160),
+    child: Text(
+      'NeoUI',
+      key: ValueKey(generation),
+      style: TextStyle(
+        fontFamily: 'SFRounded',
+        fontSize: widget.size,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
   );
 }

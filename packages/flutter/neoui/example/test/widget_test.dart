@@ -1,3 +1,4 @@
+import 'package:neoui/src/group_surface.dart';
 import "package:neoui/src/moving_lens.dart";
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neoui/neoui.dart';
@@ -116,12 +117,20 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byIcon(Icons.favorite_border), findsNothing);
       expect(find.byIcon(Icons.favorite), findsOneWidget);
-      await tester.tap(
-        find.ancestor(
-          of: find.byIcon(Icons.unfold_more),
-          matching: find.byType(NeoButton),
-        ),
+      final middle = await tester.startGesture(
+        tester.getCenter(find.byIcon(Icons.unfold_more)),
       );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      final surface = tester
+          .widgetList<CustomPaint>(find.byType(CustomPaint))
+          .map((p) => p.painter)
+          .whereType<GroupSurface>()
+          .single;
+      expect(surface.scales[1].value, greaterThan(1.05));
+      expect(surface.scales[0].value, 1);
+      expect(surface.scales[2].value, 1);
+      await middle.up();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 210));
       expect(
@@ -170,7 +179,15 @@ void main() {
       expect(mid, isNot(before));
       expect(mid, isNot(cardStart()));
       expect(find.text('Sunset'), findsOneWidget);
+      final oldSize = tester.widget<Text>(find.text('Plain')).style!.fontSize!;
       await tester.tap(find.text('XL'));
+      await tester.pump();
+      expect(find.text('Plain'), findsNWidgets(2));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<Text>(find.text('Plain')).style!.fontSize!,
+        greaterThan(oldSize),
+      );
       await tester.pumpAndSettle();
       await tester.tap(
         find.ancestor(
@@ -345,6 +362,12 @@ void main() {
       );
       await tester.drag(find.byType(NeoSlider), const Offset(100, 0));
       await tester.pump();
+      expect(find.text('NeoUI'), findsAtLeastNWidgets(2));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<Text>(find.text('NeoUI')).style!.fontFamily,
+        'SFRounded',
+      );
       expect(
         tester.widget<Text>(find.text('NeoUI')).style!.fontSize,
         greaterThan(36),
@@ -360,6 +383,13 @@ void main() {
           of: find.text('Restore defaults'),
           matching: find.byType(NeoButton),
         ),
+      );
+      final from = tester.widget<NeoSlider>(find.byType(NeoSlider)).value;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(
+        tester.widget<NeoSlider>(find.byType(NeoSlider).last).value,
+        inExclusiveRange(36, from),
       );
       await tester.pumpAndSettle();
       expect(tester.widget<NeoSlider>(find.byType(NeoSlider)).value, 36);

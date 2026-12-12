@@ -2,13 +2,23 @@ import 'package:flutter/widgets.dart';
 
 /// The shared rim is stroked only once, including during separation.
 class GroupSurface extends CustomPainter {
-  const GroupSurface(this.count, this.gap, this.spacing);
+  GroupSurface(
+    this.count,
+    this.gap,
+    this.spacing, [
+    this.scales = const [],
+    this.rtl = false,
+  ]) : super(repaint: Listenable.merge(scales));
+  final List<ValueNotifier<double>> scales;
+  final bool rtl;
   final int count;
   final double gap, spacing;
   @override
   void paint(Canvas canvas, Size size) {
     final w = (size.width - gap * (count - 1)) / count;
     final h = size.height / 2;
+    double growth(int i) =>
+        scales.isEmpty ? 0 : h * (scales[rtl ? count - 1 - i : i].value - 1);
     final outline = Path();
     final blend = spacing == 0 ? 0.0 : (1 - gap / spacing).clamp(0.0, 1.0);
     // One contour avoids unstable boolean intersections at near-tangent rims.
@@ -16,8 +26,8 @@ class GroupSurface extends CustomPainter {
       for (var i = 0; i < count; i++) {
         outline.addRRect(
           RRect.fromRectAndRadius(
-            Rect.fromLTWH(i * (w + gap), 0, w, 2 * h),
-            Radius.circular(h),
+            Rect.fromLTWH(i * (w + gap), 0, w, 2 * h).inflate(growth(i)),
+            Radius.circular(h + growth(i)),
           ),
         );
       }
@@ -26,14 +36,15 @@ class GroupSurface extends CustomPainter {
       void edge(double start, double sign) {
         double x(double d) => start + sign * d;
         double y(double d) => h + sign * (d - h);
+        double grow(int i) => growth(sign > 0 ? i : count - 1 - i);
         for (var i = 1; i < count; i++) {
           final m = i * (w + gap) - gap / 2;
           final r = h + gap / 2;
           outline
-            ..lineTo(x(m - r), y(0))
+            ..lineTo(x(m - r), y(-grow(i - 1)))
             ..cubicTo(
               x(m - r * .44),
-              y(0),
+              y(-grow(i - 1)),
               x(m - r * .36),
               y(waist),
               x(m),
@@ -43,20 +54,20 @@ class GroupSurface extends CustomPainter {
               x(m + r * .36),
               y(waist),
               x(m + r * .44),
-              y(0),
+              y(-grow(i)),
               x(m + r),
-              y(0),
+              y(-grow(i)),
             );
         }
         outline
-          ..lineTo(x(size.width - h), y(0))
+          ..lineTo(x(size.width - h), y(-grow(count - 1)))
           ..arcToPoint(
-            Offset(x(size.width - h), y(2 * h)),
-            radius: Radius.circular(h),
+            Offset(x(size.width - h), y(2 * h + grow(count - 1))),
+            radius: Radius.circular(h + grow(count - 1)),
           );
       }
 
-      outline.moveTo(h, 0);
+      outline.moveTo(h, -growth(0));
       edge(0, 1);
       edge(size.width, -1);
       outline.close();
@@ -82,5 +93,9 @@ class GroupSurface extends CustomPainter {
 
   @override
   bool shouldRepaint(GroupSurface old) =>
-      old.gap != gap || old.count != count || old.spacing != spacing;
+      old.rtl != rtl ||
+      old.scales != scales ||
+      old.gap != gap ||
+      old.count != count ||
+      old.spacing != spacing;
 }

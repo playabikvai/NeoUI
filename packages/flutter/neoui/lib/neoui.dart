@@ -103,9 +103,10 @@ class NeoButtonSurface extends InheritedWidget {
 }
 
 class _Joined extends InheritedWidget {
-  const _Joined({required super.child});
+  const _Joined(this.scale, {required super.child});
+  final ValueNotifier<double> scale;
   @override
-  bool updateShouldNotify(_Joined old) => false;
+  bool updateShouldNotify(_Joined old) => scale != old.scale;
 }
 
 class NeoButton extends StatelessWidget {
@@ -147,12 +148,58 @@ class NeoButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final joined = context.dependOnInheritedWidgetOfExactType<_Joined>();
+    final surface = _surface(context);
     return ButtonMotion(
+      groupScale: joined?.scale,
       label: label,
       activate: onPressed,
       plain: style == NeoButtonStyle.plain,
       buoyant: style == NeoButtonStyle.clearGlass,
-      child: _surface(context),
+      child: joined != null || _only
+          ? surface
+          : AnimatedSize(
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              clipBehavior: Clip.none,
+              child: AnimatedSwitcher(
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 180),
+                child: KeyedSubtree(
+                  key: ValueKey((size, onPressed != null, _glass(context))),
+                  child: onPressed != null
+                      ? surface
+                      : ColorFiltered(
+                          colorFilter: const ColorFilter.matrix([
+                            .2126,
+                            .7152,
+                            .0722,
+                            0,
+                            0,
+                            .2126,
+                            .7152,
+                            .0722,
+                            0,
+                            0,
+                            .2126,
+                            .7152,
+                            .0722,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            1,
+                            0,
+                          ]),
+                          child: surface,
+                        ),
+                ),
+              ),
+            ),
     );
   }
 
@@ -200,6 +247,27 @@ class NeoButton extends StatelessWidget {
               tint: tint,
               onPressed: onPressed,
             );
+    }
+    if (style == NeoButtonStyle.plain && !_only && icon == null) {
+      return Container(
+        height: height,
+        alignment: null,
+        padding: EdgeInsets.symmetric(horizontal: height * .32),
+        child: Center(
+          widthFactor: 1,
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: height * .43,
+              color:
+                  (foregroundColor ??
+                          tint ??
+                          Theme.of(context).colorScheme.onSurface)
+                      .withValues(alpha: enabled ? 1 : .42),
+            ),
+          ),
+        ),
+      );
     }
     final clear = style == NeoButtonStyle.clearGlass;
     final prominent = style == NeoButtonStyle.prominentGlass;
@@ -326,34 +394,59 @@ class NeoButton extends StatelessWidget {
         );
       }
       // A uniform white backing has no contrast for the refraction shader.
-      if (!prominent && (fixedGlass || (light && flat && !_only))) {
+      if (!prominent && (fixedGlass || (flat && !_only))) {
+        final lens = fixedGlass && (!clear || _only);
+        final dark = !light && !fixedGlass;
         return Opacity(
           opacity: enabled ? 1 : .45,
           child: DecoratedBox(
             decoration: ShapeDecoration(
               shape: StadiumBorder(
                 side: BorderSide(
-                  color: clear
+                  color: dark
+                      ? const Color(0x42ffffff)
+                      : clear
                       ? const Color(0x40868d9a)
                       : const Color(0xc0ffffff),
                   width: .8,
                 ),
               ),
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: clear
-                    ? const [
-                        Color(0xffffffff),
-                        Color(0xfff7f9fc),
-                        Color(0xffffffff),
-                      ]
-                    : const [
-                        Color(0xfff5f6fa),
-                        Color(0xffe2e6ed),
-                        Color(0xffeff1f6),
-                      ],
-              ),
+              gradient: lens
+                  ? RadialGradient(
+                      center: const Alignment(0, -.1),
+                      radius: _only ? .57 : 1.02,
+                      stops: const [0, .65, .87, 1],
+                      colors: _only
+                          ? const [
+                              Color(0x72ffffff),
+                              Color(0x94ffffff),
+                              Color(0x58e8ffff),
+                              Color(0xe6ffffff),
+                            ]
+                          : const [
+                              Color(0xfff8fafc),
+                              Color(0xffe8edf4),
+                              Color(0xffcfd7e3),
+                              Color(0xffffffff),
+                            ],
+                    )
+                  : LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: dark
+                          ? const [Color(0xff48484b), Color(0xff343437)]
+                          : clear
+                          ? const [
+                              Color(0xffffffff),
+                              Color(0xfff7f9fc),
+                              Color(0xffffffff),
+                            ]
+                          : const [
+                              Color(0xfff5f6fa),
+                              Color(0xffe2e6ed),
+                              Color(0xffeff1f6),
+                            ],
+                    ),
               shadows: [
                 BoxShadow(
                   color: clear
@@ -461,16 +554,7 @@ class NeoGlassButtonGroup extends StatelessWidget {
               b.size == children.first.size &&
               b.style == NeoButtonStyle.glass,
         )) {
-      return _Joined(
-        child: CustomPaint(
-          painter: GroupSurface(children.length, gap, spacing),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: gap,
-            children: children,
-          ),
-        ),
-      );
+      return _GroupView(key: ValueKey(children.length), group: this);
     }
     final row = Row(
       mainAxisSize: MainAxisSize.min,
@@ -480,6 +564,46 @@ class NeoGlassButtonGroup extends StatelessWidget {
     return _glass(context)
         ? glass.GlassGroup(spacing: spacing, child: row)
         : row;
+  }
+}
+
+class _GroupView extends StatefulWidget {
+  const _GroupView({super.key, required this.group});
+  final NeoGlassButtonGroup group;
+  @override
+  State<_GroupView> createState() => _GroupViewState();
+}
+
+class _GroupViewState extends State<_GroupView> {
+  late final scales = List.generate(
+    widget.group.children.length,
+    (_) => ValueNotifier(1.0),
+  );
+  @override
+  void dispose() {
+    for (final scale in scales) {
+      scale.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final g = widget.group;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    return RepaintBoundary(
+      child: CustomPaint(
+        painter: GroupSurface(scales.length, g.gap, g.spacing, scales, rtl),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: g.gap,
+          children: [
+            for (var i = 0; i < scales.length; i++)
+              _Joined(scales[i], child: g.children[i]),
+          ],
+        ),
+      ),
+    );
   }
 }
 

@@ -14,8 +14,10 @@ class ButtonMotion extends StatefulWidget {
     required this.activate,
     this.buoyant = false,
     this.plain = false,
+    this.groupScale,
   });
   final Widget child;
+  final ValueNotifier<double>? groupScale;
   final bool buoyant, plain;
   final String label;
   final VoidCallback? activate;
@@ -29,6 +31,17 @@ class _ButtonMotionState extends State<ButtonMotion>
     vsync: this,
     motion: GlassConstants.standard.motion,
   );
+  void _resizeGroup() {
+    final scale = widget.groupScale;
+    if (scale != null) scale.value = 1 + press.amount * strength;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.groupScale != null) press.addListener(_resizeGroup);
+  }
+
   late final light = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 105),
@@ -189,7 +202,8 @@ class _ButtonMotionState extends State<ButtonMotion>
                               )
                             : BorderSide.none,
                       ),
-                      gradient: widget.plain || t == 0
+                      gradient:
+                          widget.groupScale != null || widget.plain || t == 0
                           ? null
                           : RadialGradient(
                               center: origin,

@@ -174,12 +174,18 @@ class _PaletteCardState extends State<_PaletteCard> {
                   }),
                 ),
               ),
-              Text(
-                ['Lagoon', 'Sunset', 'Iris'][page],
-                style: const TextStyle(
-                  fontSize: 31,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
+              AnimatedSwitcher(
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 220),
+                child: Text(
+                  ['Lagoon', 'Sunset', 'Iris'][page],
+                  key: ValueKey(page),
+                  style: const TextStyle(
+                    fontSize: 31,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
                 ),
               ),
               const SizedBox(height: 22),
