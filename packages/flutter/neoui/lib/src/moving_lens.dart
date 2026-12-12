@@ -3,6 +3,14 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart' show Theme;
 
+typedef LensTrack = ({
+  Color active,
+  Color inactive,
+  bool rtl,
+  double before,
+  double after,
+});
+
 /// Paint-only response. The parent control owns gestures and values.
 class MovingLens extends StatefulWidget {
   const MovingLens({
@@ -11,10 +19,12 @@ class MovingLens extends StatefulWidget {
     required this.position,
     required this.child,
     this.slider = false,
+    this.track,
   });
   final double pressed, position;
   final Widget child;
   final bool slider;
+  final LensTrack? track;
 
   @override
   State<MovingLens> createState() => _MovingLensState();
@@ -91,19 +101,24 @@ class _MovingLensState extends State<MovingLens>
       final stretch = (.035 * math.sin(2 * a) + lag.abs() * .025) * t;
       // At 63 x 28 switch scale the clip's slider is ~32 x 20 at rest,
       // ~58 x 38 held. Keep the track visible through the lens.
+      final sx =
+          (widget.slider ? .865 + .715 * t : 1 + .58 * t) * (1 + stretch);
+      final sy =
+          (widget.slider ? .833 + .75 * t : 1 + .58 * t) * (1 - stretch * .55);
       return Transform.translate(
         offset: Offset(drift + lag * t, 0),
         transformHitTests: false,
         child: Transform.scale(
-          scaleX:
-              (widget.slider ? .865 + .715 * t : 1 + .58 * t) * (1 + stretch),
-          scaleY:
-              (widget.slider ? .833 + .75 * t : 1 + .58 * t) *
-              (1 - stretch * .55),
+          scaleX: sx,
+          scaleY: sy,
           child: CustomPaint(
             painter: _Optics(
               t,
               widget.slider,
+              widget.track,
+              sx,
+              sy,
+              drift + lag * t,
               Theme.of(context).brightness == Brightness.dark,
             ),
             child: Opacity(opacity: 1 - t, child: child),
@@ -115,9 +130,19 @@ class _MovingLensState extends State<MovingLens>
 }
 
 class _Optics extends CustomPainter {
-  const _Optics(this.t, this.slider, this.dark);
+  const _Optics(
+    this.t,
+    this.slider,
+    this.track,
+    this.sx,
+    this.sy,
+    this.dx,
+    this.dark,
+  );
   final double t;
   final bool slider, dark;
+  final LensTrack? track;
+  final double sx, sy, dx;
   @override
   void paint(Canvas c, Size size) {
     final r = Offset.zero & size;
@@ -131,15 +156,15 @@ class _Optics extends CustomPainter {
         ..addRRect(pill),
     );
     c.drawRRect(
-      pill.shift(Offset(0, 1 + 3.5 * t)),
+      pill.shift(Offset(0, 1 + 1.6 * t)),
       Paint()
         ..color = Color.fromRGBO(
           0,
           0,
           0,
-          (slider ? .13 : 0) * (1 - t) + (dark ? .32 : .115) * t,
+          (slider ? .13 : 0) * (1 - t) + (dark ? .17 : .10) * t,
         )
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 2 + t * 1.2),
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 2 + t * 2),
     );
     c.restore();
     if (t == 0) return;
@@ -147,6 +172,29 @@ class _Optics extends CustomPainter {
     c.clipRRect(pill);
     Color black(double a) => Color.fromRGBO(0, 0, 0, t * a);
     Color white(double a) => Color.fromRGBO(255, 255, 255, t * a);
+    // Refract only the final few logical pixels where the track meets
+    // each curved edge. Keep the middle and the value endpoint unchanged.
+    final bar = track;
+    if (bar != null) {
+      for (final left in [true, false]) {
+        final filled = left != bar.rtl;
+        final available = (filled ? bar.before : bar.after) + (left ? dx : -dx);
+        final reach = ((available - size.width * sx / 2) / 5).clamp(0.0, 1.0);
+        if (reach == 0) continue;
+        c.save();
+        c.translate(left ? 0 : size.width, size.height / 2);
+        c.scale((left ? 1 : -1) / sx, 1 / sy);
+        final rise = 3.6 * t * reach;
+        final edge = Path()
+          ..moveTo(0, -3 - rise)
+          ..cubicTo(2, -3, 4, -3, 8, -3)
+          ..lineTo(8, 3)
+          ..cubicTo(4, 3, 2, 3, 0, 3 + rise)
+          ..close();
+        c.drawPath(edge, Paint()..color = filled ? bar.active : bar.inactive);
+        c.restore();
+      }
+    }
     c.drawRect(
       r,
       Paint()
@@ -155,36 +203,25 @@ class _Optics extends CustomPainter {
           end: Alignment.bottomCenter,
           stops: const [0, .09, .29, .49, .78, .96, 1],
           colors: [
-            white(.43),
+            white(.23),
             white(.115),
             dark ? white(.06) : black(.075),
             white(.035),
             white(.075),
-            white(.19),
+            white(.115),
             black(.14),
           ],
         ).createShader(r),
     );
-    // The rim catches light where the track crosses the curved sides.
-    for (final side in [-1, 1]) {
-      final center = Offset(side < 0 ? 0 : size.width, size.height / 2);
-      c.drawCircle(
-        center,
-        5,
-        Paint()
-          ..shader = RadialGradient(colors: [black(.15), white(.08), white(0)])
-              .createShader(Rect.fromCircle(center: center, radius: 5)),
-      );
-    }
     c.drawRRect(
       pill.deflate(.22),
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = .5
         ..shader = LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [black(.29), white(.45), black(.2), white(.56), black(.24)],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [white(.20), black(.23), black(.29), black(.23), white(.15)],
         ).createShader(r),
     );
     c.restore();
@@ -192,5 +229,11 @@ class _Optics extends CustomPainter {
 
   @override
   bool shouldRepaint(_Optics old) =>
-      old.t != t || old.slider != slider || old.dark != dark;
+      old.track != track ||
+      old.sx != sx ||
+      old.sy != sy ||
+      old.dx != dx ||
+      old.t != t ||
+      old.slider != slider ||
+      old.dark != dark;
 }

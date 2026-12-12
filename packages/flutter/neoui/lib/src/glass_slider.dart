@@ -7,7 +7,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/gestures.dart' show DeviceGestureSettings;
 import 'package:flutter/services.dart' show HapticFeedback;
-import 'package:material_ui/material_ui.dart' show Slider;
+import 'package:material_ui/material_ui.dart' show Slider, Theme;
 
 import 'package:adaptive_liquid_glass/src/core/effective_glass_mode.dart';
 import 'package:adaptive_liquid_glass/src/core/glass_colors.dart';
@@ -225,10 +225,9 @@ class _GlassSliderState extends State<GlassSlider>
       widget.tint ?? GlassColors.sliderFill,
       context,
     );
-    final inactive = CupertinoDynamicColor.resolve(
-      GlassColors.sliderRest,
-      context,
-    );
+    final inactive = Theme.of(context).brightness == Brightness.dark
+        ? const Color(0xff303033)
+        : CupertinoDynamicColor.resolve(GlassColors.sliderRest, context);
     final scale = _scale;
     final up = scale.valueAt(_fraction + scale.step);
     final down = scale.valueAt(_fraction - scale.step);
@@ -302,6 +301,13 @@ class _GlassSliderState extends State<GlassSlider>
                               (_geometry.rtl ? -1 : 1) *
                               _geometry.centre(_shown),
                           slider: true,
+                          track: (
+                            active: active,
+                            inactive: inactive,
+                            rtl: _geometry.rtl,
+                            before: _geometry.centre(_shown),
+                            after: _length - _geometry.centre(_shown),
+                          ),
                           child: const DecoratedBox(
                             decoration: ShapeDecoration(
                               shape: StadiumBorder(),

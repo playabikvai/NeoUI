@@ -5,6 +5,40 @@ import 'package:neoui_gallery/main.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  testWidgets('Appearance moves to slot centers despite hold jitter', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const Gallery());
+    await tester.pumpAndSettle();
+    final control = find.byType(NeoSegmentedControl);
+    final indicator = find
+        .descendant(of: control, matching: find.byType(Transform))
+        .first;
+    double x() => tester.getCenter(indicator).dx;
+    final start = x();
+    final auto = tester.getCenter(find.text('Auto'));
+    final finger = await tester.startGesture(auto + const Offset(28, 0));
+    await tester.pump();
+    await finger.moveBy(const Offset(-2, 0));
+    await tester.pump(const Duration(milliseconds: 55));
+    expect(x(), inExclusiveRange(start, auto.dx));
+    await tester.pumpAndSettle();
+    expect(x(), closeTo(auto.dx, 1));
+    await finger.moveBy(const Offset(-10, 0));
+    await tester.pump();
+    expect(x(), closeTo(auto.dx, 1));
+    await finger.cancel();
+    await tester.pumpAndSettle();
+    expect(x(), closeTo(start, 1));
+    await tester.tap(find.text('Dark'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(
+      x(),
+      inExclusiveRange(start, tester.getCenter(find.text('Dark')).dx),
+    );
+    await tester.pumpAndSettle();
+  });
   testWidgets(
     'switch stays expanded during travel and settles before changing mode',
     (tester) async {

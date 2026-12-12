@@ -84,7 +84,8 @@ class _GlassSegmentedControlState<T> extends State<GlassSegmentedControl<T>>
   /// 0 at rest, 1 held.
   late final AnimationController _press;
 
-  bool _placed = false;
+  bool? _placedRtl;
+  int? _pointer;
   double _segmentWidth = 80;
 
   /// The slot under the finger, as last announced by a haptic.
@@ -132,16 +133,16 @@ class _GlassSegmentedControlState<T> extends State<GlassSegmentedControl<T>>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!_placed || _press.value == 0) {
+    if (_placedRtl != _rtl) {
       _x.value = _slot(_selectedIndex).toDouble();
     }
-    _placed = true;
+    _placedRtl = _rtl;
   }
 
   @override
   void didUpdateWidget(GlassSegmentedControl<T> old) {
     super.didUpdateWidget(old);
-    if (old.selected != widget.selected && _press.value == 0) {
+    if (old.selected != widget.selected && _pointer == null) {
       _spring(_x, ControlMetrics.slide, _slot(_selectedIndex).toDouble());
     }
   }
@@ -157,6 +158,8 @@ class _GlassSegmentedControlState<T> extends State<GlassSegmentedControl<T>>
       ((dx / _segmentWidth) - 0.5).clamp(0.0, _count - 1.0);
 
   void _down(PointerDownEvent e) {
+    if (_pointer != null) return;
+    _pointer = e.pointer;
     final slot = _slotAt(e.localPosition.dx);
     _fingerSlot = slot.round();
     _spring(_press, ControlMetrics.press, 1);
@@ -165,15 +168,17 @@ class _GlassSegmentedControlState<T> extends State<GlassSegmentedControl<T>>
 
   void _move(PointerMoveEvent e) {
     final slot = _slotAt(e.localPosition.dx);
-    _x.stop();
-    _x.value = slot;
+    if (e.pointer != _pointer) return;
     if (slot.round() != _fingerSlot) {
       _fingerSlot = slot.round();
+      _spring(_x, ControlMetrics.slide, _fingerSlot.toDouble());
       HapticFeedback.selectionClick();
     }
   }
 
-  void _up() {
+  void _up(PointerUpEvent e) {
+    if (e.pointer != _pointer) return;
+    _pointer = null;
     _spring(_press, ControlMetrics.press, 0);
     _spring(_x, ControlMetrics.slide, _fingerSlot.toDouble());
     final index = _rtl ? _count - 1 - _fingerSlot : _fingerSlot;
@@ -233,9 +238,18 @@ class _GlassSegmentedControlState<T> extends State<GlassSegmentedControl<T>>
     return Listener(
       onPointerDown: _enabled ? _down : null,
       onPointerMove: _enabled ? _move : null,
-      onPointerUp: _enabled ? (_) => _up() : null,
+      onPointerUp: _enabled ? _up : null,
       onPointerCancel: _enabled
-          ? (_) => _spring(_press, ControlMetrics.press, 0)
+          ? (e) {
+              if (e.pointer != _pointer) return;
+              _pointer = null;
+              _spring(_press, ControlMetrics.press, 0);
+              _spring(
+                _x,
+                ControlMetrics.slide,
+                _slot(_selectedIndex).toDouble(),
+              );
+            }
           : null,
       child: Opacity(
         opacity: _enabled ? 1 : 0.5,

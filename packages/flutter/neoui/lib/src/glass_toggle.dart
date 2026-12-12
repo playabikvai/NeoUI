@@ -313,29 +313,45 @@ class _Track extends CustomPainter {
   @override
   void paint(Canvas c, Size size) {
     final w = size.width, h = size.height / 2;
-    final a = t * (1 - position), b = t * position;
-    final left = 4 * a, right = w - 4 * b;
-    final l = h + 8 * a, r = w - h - 8 * b;
-
+    // Mirror the same circular cap for both directions. The shoulder
+    // narrows just inside the lens instead of tapering all the way to a tip.
+    final amount = t * (2 * position - 1).abs();
+    final inset = 3 * amount;
+    final radius = h - inset;
+    final end = w - 2.5 * amount - radius;
+    final shoulder = w * .43;
     final path = Path()
-      ..moveTo(left, h)
-      ..cubicTo(left, 6 + 5 * a, 6 + 6 * a, 3 * a, l, 3 * a)
-      ..cubicTo(l + 6, 3 * a, w / 2 - 4, 0, w / 2, 0)
-      ..cubicTo(w / 2 + 4, 0, r - 6, 3 * b, r, 3 * b)
-      ..cubicTo(w - 6 - 6 * b, 3 * b, right, 6 + 5 * b, right, h)
+      ..moveTo(h, 0)
+      ..lineTo(shoulder, 0)
       ..cubicTo(
-        right,
-        2 * h - 6 - 5 * b,
-        w - 6 - 6 * b,
-        2 * h - 3 * b,
-        r,
-        2 * h - 3 * b,
+        shoulder - 1 * amount,
+        inset,
+        shoulder + 2,
+        inset,
+        shoulder + 6,
+        inset,
       )
-      ..cubicTo(r - 6, 2 * h - 3 * b, w / 2 + 4, 2 * h, w / 2, 2 * h)
-      ..cubicTo(w / 2 - 4, 2 * h, l + 6, 2 * h - 3 * a, l, 2 * h - 3 * a)
-      ..cubicTo(6 + 6 * a, 2 * h - 3 * a, left, 2 * h - 6 - 5 * a, left, h)
+      ..lineTo(end, inset)
+      ..arcToPoint(Offset(end, 2 * h - inset), radius: Radius.circular(radius))
+      ..lineTo(shoulder + 6, 2 * h - inset)
+      ..cubicTo(
+        shoulder + 2,
+        2 * h - inset,
+        shoulder - amount,
+        2 * h - inset,
+        shoulder,
+        2 * h,
+      )
+      ..lineTo(h, 2 * h)
+      ..arcToPoint(Offset(h, 0), radius: Radius.circular(h))
       ..close();
+    c.save();
+    if (position < .5) {
+      c.translate(w, 0);
+      c.scale(-1, 1);
+    }
     c.drawPath(path, Paint()..color = color);
+    c.restore();
   }
 
   @override
