@@ -14,9 +14,10 @@ class _ControlsState extends State<ControlsPage> {
   final minutes = NeoSliderController(min: 0, max: 60, value: 15);
   double guests = 2;
   int cycle = 0;
-  Color color = colors;
+  final color = ValueNotifier(colors);
   @override
   void dispose() {
+    color.dispose();
     minutes.dispose();
     reminder.dispose();
     super.dispose();
@@ -28,10 +29,21 @@ class _ControlsState extends State<ControlsPage> {
     setState(() {
       guests = 2;
       cycle = 0;
-      color = colors;
+      color.value = colors;
     });
   }
 
+  Duration get motion => MediaQuery.disableAnimationsOf(context)
+      ? Duration.zero
+      : const Duration(milliseconds: 190);
+  Widget summary(String text) => AnimatedSwitcher(
+    duration: motion,
+    layoutBuilder: (current, old) => Stack(
+      alignment: AlignmentDirectional.centerStart,
+      children: [...old, ?current],
+    ),
+    child: Text(text, key: ValueKey(text)),
+  );
   Widget line(String label, Widget control) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
     child: Row(
@@ -83,10 +95,13 @@ class _ControlsState extends State<ControlsPage> {
                     ),
                   ),
                   const Divider(height: 1),
-                  NeoColorWell(
-                    label: 'Event color',
-                    color: color,
-                    onChanged: (v) => setState(() => color = v),
+                  ValueListenableBuilder(
+                    valueListenable: color,
+                    builder: (_, current, _) => NeoColorWell(
+                      label: 'Event color',
+                      color: current,
+                      onChanged: (v) => color.value = v,
+                    ),
                   ),
                   const Divider(height: 1),
                   line(
@@ -132,19 +147,23 @@ class _ControlsState extends State<ControlsPage> {
             const SizedBox(height: 20),
             Row(
               children: [
-                Container(
-                  height: 46,
-                  width: 6,
-                  decoration: BoxDecoration(
-                    color: color,
-                    borderRadius: BorderRadius.circular(4),
+                ValueListenableBuilder(
+                  valueListenable: color,
+                  builder: (_, current, _) => AnimatedContainer(
+                    duration: motion,
+                    height: 46,
+                    width: 6,
+                    decoration: BoxDecoration(
+                      color: current,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: ListenableBuilder(
                     listenable: Listenable.merge([minutes, reminder]),
-                    builder: (_, _) => Text(
+                    builder: (_, _) => summary(
                       'Team meeting · ${guests.toInt()} guests\nRepeat: ${repeat[cycle]} · ${reminder.value ? "${minutes.value.round()} min before" : "No reminder"}',
                     ),
                   ),

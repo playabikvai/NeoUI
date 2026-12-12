@@ -108,21 +108,105 @@ class _GlassSliderState extends State<GlassSlider>
   late final AnimationController _press;
 
   late final AnimationController _travel;
+  late final AnimationController _edge;
   double _from = 0;
-  double get _shown => _travel.isAnimating
+  late double _target;
+  double _speed = 0;
+  Duration? _sampleTime;
+  double _sampleX = 0;
+  bool _touching = false;
+  bool _dragging = false;
+  double get _raw => _travel.isAnimating
       ? _from +
-            (_fraction - _from) * Curves.easeInOutCubic.transform(_travel.value)
-      : _fraction;
+            (_target - _from) *
+                (_dragging ? Curves.easeOutCubic : Curves.easeInOutCubic)
+                    .transform(_travel.value)
+      : _target;
+  // Keep the end stops just inside the travel. After release the
+  // resting thumb finishes the remaining distance without a second lift.
+  double _stop(double fraction) {
+    if (widget.divisions == null || _vertical || _geometry.travel <= 0)
+      return fraction;
+    final inset = (8 / _geometry.travel).clamp(0.0, .08);
+    return inset + fraction * (1 - 2 * inset);
+  }
 
-  void _tap(TapUpDetails d) {
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _set(d.localPosition);
-      _release();
+  double get _shown {
+    if (_travel.isAnimating)
+      return _from +
+          (_stop(_target) - _from) *
+              (_dragging ? Curves.easeOutCubic : Curves.easeInOutCubic)
+                  .transform(_travel.value);
+    final progress = const Interval(
+      .4,
+      1,
+      curve: Curves.easeInOut,
+    ).transform(_edge.value);
+    return _stop(_raw) + (_raw - _stop(_raw)) * progress;
+  }
+
+  void _finishEdge() {
+    if (widget.divisions != null &&
+        !_touching &&
+        (_target == 0 || _target == 1)) {
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _edge.value = 1;
+      } else {
+        _edge.forward(from: 0);
+      }
+    }
+  }
+
+  void _go(double target, int ms, {bool drag = false, bool tap = false}) {
+    _from = _shown;
+    _target = target;
+    _dragging = drag;
+    _edge.reset();
+    _travel.stop();
+    if (MediaQuery.disableAnimationsOf(context) || _from == _stop(target)) {
+      _travel.value = 1;
+      if (tap && !_touching) {
+        _release();
+      } else {
+        _finishEdge();
+      }
       return;
     }
-    _from = _shown;
-    _set(d.localPosition, tap: true);
-    _travel.forward(from: 0).whenComplete(_release);
+    _travel.duration = Duration(milliseconds: ms);
+    _travel.forward(from: 0).then((_) {
+      if (!mounted) return;
+      if (tap && !_touching) {
+        _release();
+      } else {
+        _finishEdge();
+      }
+    });
+  }
+
+  void _tap(TapUpDetails d) => _set(d.localPosition, tap: true);
+
+  @override
+  void didUpdateWidget(GlassSlider old) {
+    super.didUpdateWidget(old);
+    if (_fraction == _target) return;
+    if (widget.divisions != null) {
+      _go(_fraction, 320);
+    } else {
+      _travel.stop();
+      _target = _fraction;
+    }
+  }
+
+  void _sample(Offset position, Duration time) {
+    final x = _vertical ? position.dy : position.dx;
+    final previous = _sampleTime;
+    if (previous != null && time > previous) {
+      final instant =
+          (x - _sampleX).abs() * 1e6 / (time - previous).inMicroseconds;
+      _speed = _speed == 0 ? instant : _speed * .5 + instant * .5;
+    }
+    _sampleX = x;
+    _sampleTime = time;
   }
 
   double _length = 0;
@@ -165,6 +249,12 @@ class _GlassSliderState extends State<GlassSlider>
   @override
   void initState() {
     super.initState();
+    _target = _fraction;
+    _edge = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 320),
+      value: _target == 0 || _target == 1 ? 1 : 0,
+    );
     _travel = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 310),
@@ -174,6 +264,7 @@ class _GlassSliderState extends State<GlassSlider>
 
   @override
   void dispose() {
+    _edge.dispose();
     _travel.dispose();
     _press.dispose();
     super.dispose();
@@ -181,15 +272,20 @@ class _GlassSliderState extends State<GlassSlider>
 
   void _set(Offset local, {bool tap = false}) {
     final value = _scale.valueAt(_geometry.fractionAt(local));
-    if (value == widget.value) return;
-    if (widget.divisions != null) {
+    final target = _scale.fractionOf(value);
+    if (target == _target && !tap) return;
+    if (widget.divisions != null && target != _target)
       HapticFeedback.selectionClick();
-      if (!tap && !MediaQuery.disableAnimationsOf(context)) {
-        _from = _shown;
-        _travel.value = 0;
-        _travel.animateTo(1, duration: const Duration(milliseconds: 115));
-      }
+    if (tap) {
+      _go(target, widget.divisions == null ? 310 : 355, tap: true);
+    } else if (widget.divisions != null) {
+      final duration = 135 + 155 / (1 + _speed / 310);
+      _go(target, duration.round(), drag: true);
+    } else {
+      _travel.stop();
+      _target = target;
     }
+    if (value == widget.value) return;
     widget.onChanged?.call(value);
   }
 
@@ -254,15 +350,27 @@ class _GlassSliderState extends State<GlassSlider>
         child: Listener(
           behavior: HitTestBehavior.opaque,
           onPointerDown: _enabled
-              ? (_) {
-                  _travel.stop();
+              ? (e) {
+                  _touching = true;
+                  _speed = 0;
+                  _sampleTime = null;
+                  _sample(e.localPosition, e.timeStamp);
                   _springPress(1);
                   widget.onChangeStart?.call(widget.value);
                 }
               : null,
-          onPointerCancel: _enabled ? (_) => _release() : null,
+          onPointerMove: _enabled
+              ? (e) => _sample(e.localPosition, e.timeStamp)
+              : null,
+          onPointerCancel: _enabled
+              ? (_) {
+                  _touching = false;
+                  _release();
+                }
+              : null,
           onPointerUp: _enabled
               ? (_) {
+                  _touching = false;
                   WidgetsBinding.instance.addPostFrameCallback((_) {
                     if (mounted && !_travel.isAnimating && _press.value > 0)
                       _springPress(0);
@@ -325,7 +433,7 @@ class _GlassSliderState extends State<GlassSlider>
                           ? constraints.maxHeight
                           : constraints.maxWidth;
                       return AnimatedBuilder(
-                        animation: Listenable.merge([_press, _travel]),
+                        animation: Listenable.merge([_press, _travel, _edge]),
                         builder: (context, _) => Stack(
                           clipBehavior: Clip.none,
                           fit: StackFit.expand,
@@ -334,18 +442,34 @@ class _GlassSliderState extends State<GlassSlider>
                               for (int i = 0; i <= widget.divisions!; i++)
                                 Positioned(
                                   left:
-                                      _geometry.centre(i / widget.divisions!) -
+                                      _geometry.centre(
+                                        _stop(i / widget.divisions!),
+                                      ) -
                                       2,
                                   top: constraints.maxHeight / 2 + 8,
-                                  child: DecoratedBox(
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onSurface
-                                          .withValues(alpha: .18),
+                                  child: AnimatedOpacity(
+                                    key: ValueKey('minute-tick-$i'),
+                                    opacity:
+                                        (_raw * widget.divisions! - i).abs() <
+                                            .21
+                                        ? 0
+                                        : 1,
+                                    duration:
+                                        MediaQuery.disableAnimationsOf(context)
+                                        ? Duration.zero
+                                        : const Duration(milliseconds: 120),
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onSurface
+                                            .withValues(alpha: .18),
+                                      ),
+                                      child: const SizedBox.square(
+                                        dimension: 4,
+                                      ),
                                     ),
-                                    child: const SizedBox.square(dimension: 4),
                                   ),
                                 ),
                             SliderTrack(
@@ -393,6 +517,8 @@ class _GlassSliderState extends State<GlassSlider>
   }
 
   void _release() {
+    _touching = false;
+    if (!_travel.isAnimating) _finishEdge();
     _springPress(0);
     widget.onChangeEnd?.call(widget.value);
   }

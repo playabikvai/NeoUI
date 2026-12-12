@@ -80,9 +80,22 @@ class GlassStepper extends StatefulWidget {
 class _GlassStepperState extends State<GlassStepper> {
   /// The half being pressed: -1 minus, 1 plus, 0 none.
   int _pressed = 0;
-  Timer? repeat;
+  Timer? repeat, feedback;
+  void _begin(int direction) {
+    feedback?.cancel();
+    setState(() => _pressed = direction);
+  }
+
+  void _tap(int direction) {
+    _begin(direction);
+    feedback = Timer(const Duration(milliseconds: 120), _end);
+    _change(direction);
+  }
+
   void _end() {
+    feedback?.cancel();
     repeat?.cancel();
+    repeat = null;
     if (_pressed != 0) setState(() => _pressed = 0);
   }
 
@@ -101,7 +114,9 @@ class _GlassStepperState extends State<GlassStepper> {
 
   @override
   void dispose() {
+    feedback?.cancel();
     repeat?.cancel();
+    repeat = null;
     super.dispose();
   }
 
@@ -156,23 +171,18 @@ class _GlassStepperState extends State<GlassStepper> {
         label: direction < 0 ? widget.decrementLabel : widget.incrementLabel,
         // The tap action only while enabled: the detector always has a
         // cancel handler, which would otherwise advertise an inert tap.
-        onTap: enabled ? () => _change(direction) : null,
+        onTap: enabled ? () => _tap(direction) : null,
         child: GestureDetector(
           excludeFromSemantics: true,
           behavior: HitTestBehavior.opaque,
           onLongPressStart: enabled ? (_) => _hold(direction) : null,
           onLongPressEnd: (_) => _end(),
-          onLongPressCancel: _end,
-          onTapDown: enabled
-              ? (_) => setState(() => _pressed = direction)
-              : null,
+          onLongPressCancel: () {
+            if (repeat != null) _end();
+          },
+          onTapDown: enabled ? (_) => _begin(direction) : null,
           onTapCancel: _end,
-          onTapUp: enabled
-              ? (_) {
-                  setState(() => _pressed = 0);
-                  _change(direction);
-                }
-              : null,
+          onTapUp: enabled ? (_) => _tap(direction) : null,
           child: AnimatedScale(
             duration: MediaQuery.disableAnimationsOf(context)
                 ? Duration.zero

@@ -2,6 +2,9 @@
 // Share NeoUI's segment motion and use a sheet-specific header.
 // ignore_for_file: implementation_imports
 import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:adaptive_liquid_glass/src/color_picker/spectrum_model.dart';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart'
@@ -166,6 +169,9 @@ class _GlassColorPickerPanelState extends State<GlassColorPickerPanel> {
   /// [SavedColors.shared].
   late List<Color>? _saved = widget.savedColors;
 
+  Duration get _motion => MediaQuery.disableAnimationsOf(context)
+      ? Duration.zero
+      : const Duration(milliseconds: 190);
   Color get _color => _hsv.toColor().withValues(alpha: _alpha);
 
   Color get _opaque => _hsv.toColor();
@@ -350,23 +356,43 @@ class _GlassColorPickerPanelState extends State<GlassColorPickerPanel> {
             ),
             // At least the measured page; a wider sheet's grid (UIKit's
             // cell aspect) is taller, and every page takes its size.
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                minHeight: ColorPickerMetrics.pageHeight,
-              ),
-              child: AnimatedSwitcher(
-                duration: MediaQuery.disableAnimationsOf(context)
-                    ? Duration.zero
-                    : const Duration(milliseconds: 180),
-                child: KeyedSubtree(
-                  key: ValueKey(_page),
-                  child: <Widget>[
-                    ColorSwatchGrid(selected: _color, onSelected: _setOpaque),
-                    _inset(_spectrum()),
-                    _inset(_sliders(context)),
-                  ][_page.index],
-                ),
-              ),
+            child: LayoutBuilder(
+              builder: (_, bounds) {
+                final gridHeight =
+                    bounds.maxWidth /
+                    ColorPickerMetrics.gridColumns *
+                    ColorPickerMetrics.gridRows /
+                    ColorPickerMetrics.gridCellAspect;
+                return ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: math.max(
+                      gridHeight,
+                      ColorPickerMetrics.pageHeight,
+                    ),
+                  ),
+                  child: AnimatedSwitcher(
+                    duration: _motion,
+                    layoutBuilder: (current, old) => Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        for (final child in old) IgnorePointer(child: child),
+                        ?current,
+                      ],
+                    ),
+                    child: KeyedSubtree(
+                      key: ValueKey(_page),
+                      child: switch (_page) {
+                        _Page.grid => ColorSwatchGrid(
+                          selected: _opaque,
+                          onSelected: _setOpaque,
+                        ),
+                        _Page.spectrum => _inset(_spectrum()),
+                        _Page.sliders => _inset(_sliders(context)),
+                      },
+                    ),
+                  ),
+                );
+              },
             ),
           ),
           Padding(
@@ -381,13 +407,18 @@ class _GlassColorPickerPanelState extends State<GlassColorPickerPanel> {
                   const SizedBox(height: ColorPickerMetrics.opacityGap),
                   _caption(context, widget.opacityLabel),
                   _sliderRow(
-                    ColorChannelSlider(
-                      value: _alpha,
-                      checkerboard: true,
-                      colors: [_opaque.withValues(alpha: 0), _opaque],
-                      thumbColor: _color,
-                      semanticLabel: widget.opacityLabel,
-                      onChanged: (a) => _set(alpha: a),
+                    _animatedChannel(
+                      (shown) => ColorChannelSlider(
+                        value: shown.a,
+                        checkerboard: true,
+                        colors: [
+                          shown.withValues(alpha: 0),
+                          shown.withValues(alpha: 1),
+                        ],
+                        thumbColor: shown,
+                        semanticLabel: widget.opacityLabel,
+                        onChanged: (a) => _set(alpha: a),
+                      ),
                     ),
                     ColorValueField(
                       text: '${(_alpha * 100).round()}%',
@@ -423,12 +454,13 @@ class _GlassColorPickerPanelState extends State<GlassColorPickerPanel> {
                           ColorPickerMetrics.swatchRadius,
                         ),
                         child: CustomPaint(
-                          painter: _alpha < 1
-                              ? const CheckerboardPainter()
-                              : null,
+                          painter: const CheckerboardPainter(),
                           child: SizedBox.square(
                             dimension: ColorPickerMetrics.swatch,
-                            child: ColoredBox(color: _color),
+                            child: AnimatedContainer(
+                              duration: _motion,
+                              color: _color,
+                            ),
                           ),
                         ),
                       ),
@@ -510,11 +542,24 @@ class _GlassColorPickerPanelState extends State<GlassColorPickerPanel> {
     );
   }
 
-  Widget _spectrum() => SpectrumMap(
-    color: _hsv,
-    onChanged: (c) => _set(hsv: c),
-    semanticLabel: widget.spectrumLabel,
-    hueLabel: widget.hueLabel,
+  Widget _animatedChannel(Widget Function(Color) builder) =>
+      TweenAnimationBuilder<Color?>(
+        duration: _motion,
+        curve: Curves.easeOutCubic,
+        tween: ColorTween(end: _color),
+        builder: (_, shown, _) => builder(shown!),
+      );
+
+  Widget _spectrum() => TweenAnimationBuilder<Offset>(
+    duration: _motion,
+    curve: Curves.easeOutCubic,
+    tween: Tween(end: spectrumPositionOf(_hsv)),
+    builder: (_, pos, _) => SpectrumMap(
+      color: spectrumColorAt(pos.dx, pos.dy),
+      onChanged: (c) => _set(hsv: c),
+      semanticLabel: widget.spectrumLabel,
+      hueLabel: widget.hueLabel,
+    ),
   );
 
   Widget _channel(
@@ -522,19 +567,23 @@ class _GlassColorPickerPanelState extends State<GlassColorPickerPanel> {
     String label,
     int value,
     Color Function(int v) at,
+    double Function(Color) channel,
+    Color Function(Color, double) gradient,
   ) => Column(
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       _caption(context, label),
       _sliderRow(
-        ColorChannelSlider(
-          value: value / 255,
-          colors: [at(0), at(255)],
-          thumbColor: _opaque,
-          semanticLabel: label,
-          semanticValue: (v) => '${(v * 255).round()}',
-          onChanged: (v) => _setOpaque(at((v * 255).round())),
+        _animatedChannel(
+          (shown) => ColorChannelSlider(
+            value: channel(shown),
+            colors: [gradient(shown, 0), gradient(shown, 1)],
+            thumbColor: shown.withValues(alpha: 1),
+            semanticLabel: label,
+            semanticValue: (v) => '${(v * 255).round()}',
+            onChanged: (v) => _setOpaque(at((v * 255).round())),
+          ),
         ),
         ColorValueField(
           text: '$value',
@@ -571,6 +620,8 @@ class _GlassColorPickerPanelState extends State<GlassColorPickerPanel> {
           widget.redLabel,
           r,
           (v) => Color.fromARGB(255, v, g, b),
+          (c) => c.r,
+          (c, v) => c.withValues(red: v, alpha: 1),
         ),
         const SizedBox(height: pitchGap),
         _channel(
@@ -578,6 +629,8 @@ class _GlassColorPickerPanelState extends State<GlassColorPickerPanel> {
           widget.greenLabel,
           g,
           (v) => Color.fromARGB(255, r, v, b),
+          (c) => c.g,
+          (c, v) => c.withValues(green: v, alpha: 1),
         ),
         const SizedBox(height: pitchGap),
         _channel(
@@ -585,6 +638,8 @@ class _GlassColorPickerPanelState extends State<GlassColorPickerPanel> {
           widget.blueLabel,
           b,
           (v) => Color.fromARGB(255, r, g, v),
+          (c) => c.b,
+          (c, v) => c.withValues(blue: v, alpha: 1),
         ),
         const SizedBox(
           height:

@@ -34,55 +34,62 @@ class _ButtonsPageState extends State<ButtonsPage> {
     final scale = NeoButtonSize.values[size];
     return NeoButtonSurface(
       lightGlass: true,
-      child: Scaffold(
-        appBar: AppBar(title: const Text('Buttons')),
-        body: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
-              children: [
-                const _PaletteCard(),
-                const SizedBox(height: 20),
-                NeoSegmentedControl(
-                  labels: const ['XS', 'S', 'M', 'L', 'XL'],
-                  selectedIndex: size,
-                  onChanged: (v) => setState(() => size = v),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    const Expanded(child: Text('Enabled')),
-                    NeoSwitch(
-                      value: enabled,
-                      onChanged: (v) => setState(() => enabled = v),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Semantics(
-                  liveRegion: true,
-                  child: ValueListenableBuilder<String>(
-                    valueListenable: result,
-                    builder: (_, text, _) => AnimatedSwitcher(
-                      duration: MediaQuery.disableAnimationsOf(context)
-                          ? Duration.zero
-                          : const Duration(milliseconds: 180),
-                      child: Text(
-                        text,
-                        key: ValueKey(text),
-                        textAlign: TextAlign.center,
+      child: MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          textScaler: TextScaler.linear(
+            MediaQuery.textScalerOf(context).scale(16) / 16 + 1 / 16,
+          ),
+        ),
+        child: Scaffold(
+          appBar: AppBar(title: const Text('Buttons')),
+          body: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
+                children: [
+                  const _PaletteCard(),
+                  const SizedBox(height: 20),
+                  NeoSegmentedControl(
+                    labels: const ['XS', 'S', 'M', 'L', 'XL'],
+                    selectedIndex: size,
+                    onChanged: (v) => setState(() => size = v),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      const Expanded(child: Text('Enabled')),
+                      NeoSwitch(
+                        value: enabled,
+                        onChanged: (v) => setState(() => enabled = v),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Semantics(
+                    liveRegion: true,
+                    child: ValueListenableBuilder<String>(
+                      valueListenable: result,
+                      builder: (_, text, _) => AnimatedSwitcher(
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 180),
+                        child: Text(
+                          text,
+                          key: ValueKey(text),
+                          textAlign: TextAlign.center,
+                        ),
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                _PanelButtons(
-                  enabled: enabled,
-                  scale: scale,
-                  onTap: (name) => result.value = 'Pressed · $name',
-                ),
-              ],
+                  const SizedBox(height: 12),
+                  _PanelButtons(
+                    enabled: enabled,
+                    scale: scale,
+                    onTap: (name) => result.value = 'Pressed · $name',
+                  ),
+                ],
+              ),
             ),
           ),
         ),

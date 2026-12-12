@@ -1,3 +1,4 @@
+import 'src/local_glass.dart';
 import 'src/stepper.dart';
 import 'src/presentations.dart';
 import 'src/group_surface.dart';
@@ -184,7 +185,7 @@ class NeoButton extends StatelessWidget {
       label: label,
       activate: onPressed,
       plain: style == NeoButtonStyle.plain,
-      buoyant: style == NeoButtonStyle.clearGlass,
+
       child: joined != null || _only
           ? surface
           : _ButtonResize(
@@ -415,36 +416,51 @@ class NeoButton extends StatelessWidget {
           child: Opacity(opacity: enabled ? 1 : .45, child: content),
         );
       }
-      // Keep glass local to the capsule. The outer controller owns all motion.
+      final scheme = Theme.of(context).colorScheme;
+      final capsule = DecoratedBox(
+        decoration: ShapeDecoration(
+          shape: StadiumBorder(
+            side: BorderSide(
+              width: .7,
+              color: scheme.onSurface.withValues(alpha: clear ? .10 : .06),
+            ),
+          ),
+          color: scheme.onSurface.withValues(alpha: clear ? .035 : .085),
+        ),
+        child: content,
+      );
       return Opacity(
         opacity: enabled ? 1 : .45,
-        child: RepaintBoundary(
-          child: glass.LiquidGlass(
-            adaptiveForeground: false,
-            mode: glass.GlassRenderMode.shader,
-            glass: clear
-                ? glass.Glass.clear
-                : prominent
-                ? glass.Glass.regular.tint(accent)
-                : glass.Glass.regular,
-            child: _only
-                ? content
-                : DecoratedBox(
-                    decoration: ShapeDecoration(
-                      shape: StadiumBorder(
-                        side: BorderSide(
-                          width: .7,
-                          color: Theme.of(context).colorScheme.onSurface
-                              .withValues(alpha: clear ? .1 : .06),
+        child: flat
+            ? _only
+                  ? DecoratedBox(
+                      decoration: const ShapeDecoration(
+                        shape: StadiumBorder(
+                          side: BorderSide(width: .7, color: Color(0x77ffffff)),
+                        ),
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            Color(0x48ffffff),
+                            Color(0x1cffffff),
+                            Color(0x35ffffff),
+                          ],
                         ),
                       ),
-                      color: Theme.of(context).colorScheme.onSurface
-                          .withValues(alpha: clear ? .035 : .085),
-                    ),
-                    child: content,
-                  ),
-          ),
-        ),
+                      child: content,
+                    )
+                  : LocalGlass(
+                      clear: clear,
+                      backing: scheme.surface,
+                      brightness: scheme.brightness,
+                      child: capsule,
+                    )
+            : glass.LiquidGlass(
+                adaptiveForeground: false,
+                glass: clear ? glass.Glass.clear : glass.Glass.regular,
+                child: content,
+              ),
       );
     }
     final kind = switch (style) {

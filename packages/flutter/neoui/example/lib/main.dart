@@ -149,50 +149,20 @@ class _GalleryState extends State<Gallery> with SingleTickerProviderStateMixin {
                         const Text('A', style: TextStyle(fontSize: 12)),
                         const SizedBox(width: 10),
                         Expanded(
-                          child: Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              Positioned(
-                                left: 0,
-                                right: 0,
-                                top: 29,
-                                child: AnimatedOpacity(
-                                  opacity: glass ? 1 : 0,
-                                  duration: const Duration(milliseconds: 180),
-                                  child: IgnorePointer(
-                                    child: Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.spaceAround,
-                                      children: List.generate(
-                                        7,
-                                        (_) => const DecoratedBox(
-                                          decoration: BoxDecoration(
-                                            shape: BoxShape.circle,
-                                            color: Color(0x50808088),
-                                          ),
-                                          child: SizedBox.square(dimension: 4),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
+                          child: sized(
+                            (scale) => _ModeFade(
+                              glass: glass,
+                              child: NeoSlider(
+                                min: 24,
+                                max: 48,
+                                value: scale,
+                                semanticLabel: 'Title size',
+                                onChanged: (v) {
+                                  restore.stop();
+                                  size.value = v;
+                                },
                               ),
-                              sized(
-                                (scale) => _ModeFade(
-                                  glass: glass,
-                                  child: NeoSlider(
-                                    min: 24,
-                                    max: 48,
-                                    value: scale,
-                                    semanticLabel: 'Title size',
-                                    onChanged: (v) {
-                                      restore.stop();
-                                      size.value = v;
-                                    },
-                                  ),
-                                ),
-                              ),
-                            ],
+                            ),
                           ),
                         ),
                         const SizedBox(width: 10),

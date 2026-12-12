@@ -20,6 +20,19 @@ void main() {
     await tester.pumpAndSettle();
     final stepper = tester.getRect(find.byType(NeoStepper));
     await tester.tapAt(stepper.centerRight - const Offset(16, 0));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 65));
+    expect(
+      tester
+          .widgetList<AnimatedScale>(
+            find.descendant(
+              of: find.byType(NeoStepper),
+              matching: find.byType(AnimatedScale),
+            ),
+          )
+          .any((a) => a.scale > 1),
+      isTrue,
+    );
     await tester.pumpAndSettle();
     expect(find.text('Guests · 3'), findsOneWidget);
     final minus = stepper.centerLeft + const Offset(15, 0);
@@ -43,6 +56,14 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(tester.widget<NeoSlider>(slider).value, 15 * i);
+      for (var j = 0; j < 5; j++) {
+        expect(
+          tester
+              .widget<AnimatedOpacity>(find.byKey(ValueKey('minute-tick-$j')))
+              .opacity,
+          j == i ? 0 : 1,
+        );
+      }
     }
     await tester.tap(find.text('Never'));
     await tester.pump();
@@ -67,6 +88,17 @@ void main() {
     );
     expect(tester.widget<GlassSegmentedControl>(strip).capsule, isTrue);
     expect(find.text('100%'), findsOneWidget);
+    final opacity = find.byWidgetPredicate(
+      (w) => w.runtimeType.toString() == 'ColorChannelSlider',
+    );
+    final bounds = tester.getRect(opacity);
+    await tester.tapAt(bounds.centerLeft + Offset(bounds.width * .25, 0));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    double channel() => (tester.widget(opacity) as dynamic).value as double;
+    expect(channel(), inExclusiveRange(.25, 1));
+    await tester.pumpAndSettle();
+    expect(channel(), closeTo(.25, .08));
     await tester.tap(find.text('Sliders').last);
     await tester.pumpAndSettle();
     expect(find.textContaining('Hex Color'), findsWidgets);

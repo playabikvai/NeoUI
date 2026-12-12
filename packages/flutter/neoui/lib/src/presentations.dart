@@ -162,8 +162,14 @@ class ColorControl extends StatelessWidget {
         child: Row(
           children: [
             Expanded(child: Text(label)),
-            ColorSwatchDot(
-              color: supportsOpacity ? value : value.withValues(alpha: 1),
+            TweenAnimationBuilder<Color?>(
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 190),
+              tween: ColorTween(
+                end: supportsOpacity ? value : value.withValues(alpha: 1),
+              ),
+              builder: (_, c, _) => ColorSwatchDot(color: c!),
             ),
           ],
         ),
@@ -298,9 +304,15 @@ class _PackagePickerState<T extends Object> extends State<PackagePicker<T>> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    widget.items[widget.value]!,
-                    style: TextStyle(fontSize: 17, color: color),
+                  AnimatedSwitcher(
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 180),
+                    child: Text(
+                      widget.items[widget.value]!,
+                      key: ValueKey(widget.value),
+                      style: TextStyle(fontSize: 17, color: color),
+                    ),
                   ),
                   const SizedBox(width: 5),
                   Icon(
