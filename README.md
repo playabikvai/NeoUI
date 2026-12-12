@@ -19,37 +19,50 @@ Names are provisional. Platform availability will be documented after testing.
 
 ### Navigation & layout
 
-<!-- ![Navigation & layout](assets/gifs/navigation.gif) -->
+<p align="center">
+  <img src="assests/gifs/navigationlayouts.gif" width="640" alt="Tab navigation">
+</p>
 
 <p dir="ltr"><code>NeoTabBar</code> · <code>NeoTabBarNative</code> · <code>NeoSidebar</code> · <code>NeoTabRail</code> · <code>NeoTabScaffold</code> · <code>NeoToolbar</code> · <code>NeoPageControl</code></p>
 
 ### Buttons & controls
 
-<!-- ![Buttons & controls](assets/gifs/controls.gif) -->
+<p align="center">
+  <img src="assests/gifs/buttonscontrols.gif" width="320" alt="Brightness controls">
+  <img src="assests/gifs/switch.gif" width="360" alt="Toggle switch">
+</p>
 
 <p dir="ltr"><code>NeoButton</code> · <code>NeoButton.icon</code> · <code>NeoGlassButtonGroup</code> · <code>NeoSlider</code> · <code>NeoSliderController</code> · <code>NeoSwitch</code> · <code>NeoSwitchController</code> · <code>NeoSegmentedControl</code> · <code>NeoStepper</code> · <code>NeoColorWell</code> · <code>NeoPopUpButton</code> · <code>NeoIcon</code></p>
 
 ### Menus & interactions
 
-<!-- ![Menus & interactions](assets/gifs/menus.gif) -->
+<p align="center">
+  <img src="assests/gifs/menus.gif" width="195" alt="Context menu">
+  <img src="assests/gifs/alerts.gif" width="245" alt="Sign-out alert">
+  <img src="assests/gifs/interactions.gif" width="235" alt="Exposure adjustment">
+</p>
 
 <p dir="ltr"><code>NeoPopupMenuButton</code> · <code>NeoPopupMenuButton.icon</code> · <code>NeoActionSheet</code> · <code>NeoAlert</code> · <code>NeoContextMenu</code> · <code>NeoPopover</code> · <code>NeoToast</code></p>
 
 ### Glass & presentation
 
-<!-- ![Glass & presentation](assets/gifs/glass.gif) -->
+<p align="center">
+  <img src="assests/gifs/glass.gif" width="330" alt="Glass navigation over a map">
+</p>
 
 <p dir="ltr"><code>NeoLiquidGlassContainer</code> · <code>NeoGlassCard</code> · <code>NeoFloatingIsland</code> · <code>NeoBottomSheet</code> · <code>NeoNativeSheet</code></p>
 
 ### Search & indicators
 
-<!-- ![Search & indicators](assets/gifs/search.gif) -->
+<!-- ![Search & indicators](assests/gifs/search.gif) -->
 
 <p dir="ltr"><code>NeoSearchBar</code> · <code>NeoSearchBarController</code> · <code>NeoProgressIndicator</code> · <code>NeoGauge</code> · <code>NeoDatePicker</code> · <code>NeoScrollEdgeEffect</code></p>
 
 ### System integration & accessibility
 
-<!-- ![System integration & accessibility](assets/gifs/accessibility.gif) -->
+<p align="center">
+  <img src="assests/gifs/system.gif" width="390" alt="Notification onboarding">
+</p>
 
 <p dir="ltr"><code>NeoTabBarRouteObserver</code> · <code>NeoAccessibility</code></p>
 

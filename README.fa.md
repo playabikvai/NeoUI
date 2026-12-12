@@ -21,37 +21,50 @@
 
 ### ناوبری و چیدمان
 
-<!-- ![ناوبری و چیدمان](assets/gifs/navigation.gif) -->
+<p align="center">
+  <img src="assests/gifs/navigationlayouts.gif" width="640" alt="پیمایش بین زبانه‌ها">
+</p>
 
 <p dir="ltr"><code>NeoTabBar</code> · <code>NeoTabBarNative</code> · <code>NeoSidebar</code> · <code>NeoTabRail</code> · <code>NeoTabScaffold</code> · <code>NeoToolbar</code> · <code>NeoPageControl</code></p>
 
 ### دکمه‌ها و کنترل‌ها
 
-<!-- ![دکمه‌ها و کنترل‌ها](assets/gifs/controls.gif) -->
+<p align="center">
+  <img src="assests/gifs/buttonscontrols.gif" width="320" alt="کنترل روشنایی">
+  <img src="assests/gifs/switch.gif" width="360" alt="کلید روشن و خاموش">
+</p>
 
 <p dir="ltr"><code>NeoButton</code> · <code>NeoButton.icon</code> · <code>NeoGlassButtonGroup</code> · <code>NeoSlider</code> · <code>NeoSliderController</code> · <code>NeoSwitch</code> · <code>NeoSwitchController</code> · <code>NeoSegmentedControl</code> · <code>NeoStepper</code> · <code>NeoColorWell</code> · <code>NeoPopUpButton</code> · <code>NeoIcon</code></p>
 
 ### منوها و تعامل‌ها
 
-<!-- ![منوها و تعامل‌ها](assets/gifs/menus.gif) -->
+<p align="center">
+  <img src="assests/gifs/menus.gif" width="195" alt="منوی زمینه">
+  <img src="assests/gifs/alerts.gif" width="245" alt="هشدار خروج">
+  <img src="assests/gifs/interactions.gif" width="235" alt="تنظیم نوردهی">
+</p>
 
 <p dir="ltr"><code>NeoPopupMenuButton</code> · <code>NeoPopupMenuButton.icon</code> · <code>NeoActionSheet</code> · <code>NeoAlert</code> · <code>NeoContextMenu</code> · <code>NeoPopover</code> · <code>NeoToast</code></p>
 
 ### سطوح شیشه‌ای و پنل‌ها
 
-<!-- ![سطوح شیشه‌ای و پنل‌ها](assets/gifs/glass.gif) -->
+<p align="center">
+  <img src="assests/gifs/glass.gif" width="330" alt="نوار شیشه‌ای روی نقشه">
+</p>
 
 <p dir="ltr"><code>NeoLiquidGlassContainer</code> · <code>NeoGlassCard</code> · <code>NeoFloatingIsland</code> · <code>NeoBottomSheet</code> · <code>NeoNativeSheet</code></p>
 
 ### جست‌وجو و نشانگرها
 
-<!-- ![جست‌وجو و نشانگرها](assets/gifs/search.gif) -->
+<!-- ![جست‌وجو و نشانگرها](assests/gifs/search.gif) -->
 
 <p dir="ltr"><code>NeoSearchBar</code> · <code>NeoSearchBarController</code> · <code>NeoProgressIndicator</code> · <code>NeoGauge</code> · <code>NeoDatePicker</code> · <code>NeoScrollEdgeEffect</code></p>
 
 ### یکپارچگی با سیستم و دسترس‌پذیری
 
-<!-- ![یکپارچگی با سیستم و دسترس‌پذیری](assets/gifs/accessibility.gif) -->
+<p align="center">
+  <img src="assests/gifs/system.gif" width="390" alt="معرفی اعلان‌ها">
+</p>
 
 <p dir="ltr"><code>NeoTabBarRouteObserver</code> · <code>NeoAccessibility</code></p>
 
