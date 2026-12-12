@@ -1,3 +1,6 @@
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, TargetPlatform;
+
 import 'src/segments.dart';
 import "src/glass_toggle.dart";
 import "src/glass_slider.dart";
@@ -69,33 +72,207 @@ class NeoGlassCard extends StatelessWidget {
   );
 }
 
+enum NeoButtonStyle {
+  plain,
+  gray,
+  tinted,
+  bordered,
+  borderedProminent,
+  filled,
+  glass,
+  prominentGlass,
+  clearGlass,
+}
+
+enum NeoButtonSize { mini, small, regular, large, extraLarge }
+
 class NeoButton extends StatelessWidget {
-  const NeoButton({super.key, required this.label, required this.onPressed})
-    : _icon = null;
-  const NeoButton.icon({
+  const NeoButton({
     super.key,
-    required IconData icon,
     required this.label,
     required this.onPressed,
-  }) : _icon = icon;
+    this.icon,
+    this.style = NeoButtonStyle.glass,
+    this.size = NeoButtonSize.regular,
+    this.tint,
+    this.foregroundColor,
+  }) : _only = false;
+  const NeoButton.icon({
+    super.key,
+    required IconData this.icon,
+    required this.label,
+    required this.onPressed,
+    this.style = NeoButtonStyle.glass,
+    this.size = NeoButtonSize.regular,
+    this.tint,
+    this.foregroundColor,
+  }) : _only = true;
 
   final String label;
-  final IconData? _icon;
+  final IconData? icon;
+  final bool _only;
   final VoidCallback? onPressed;
+  final NeoButtonStyle style;
+  final NeoButtonSize size;
+  final Color? tint, foregroundColor;
 
   @override
-  Widget build(BuildContext context) => _icon == null
-      ? cn.CNButton(
-          label: label,
-          enabled: onPressed != null,
-          onPressed: onPressed,
-        )
-      : cn.CNButton.icon(
-          customIcon: _icon,
-          semanticLabel: label,
-          enabled: onPressed != null,
-          onPressed: onPressed,
-        );
+  Widget build(BuildContext context) {
+    final enabled = onPressed != null;
+    final accent = tint ?? Theme.of(context).colorScheme.primary;
+    final height = const [28.0, 32.0, 38.0, 46.0, 54.0][size.index];
+    final native =
+        defaultTargetPlatform == TargetPlatform.iOS ||
+        defaultTargetPlatform == TargetPlatform.macOS;
+    if (native) {
+      final config = cn.CNButtonConfig(
+        style: cn.CNButtonStyle.values.byName(style.name),
+        shrinkWrap: true,
+        minHeight: height,
+        labelColor: foregroundColor,
+      );
+      return _only
+          ? cn.CNButton.icon(
+              config: config,
+              customIcon: icon,
+              semanticLabel: label,
+              enabled: enabled,
+              tint: tint,
+              onPressed: onPressed,
+            )
+          : cn.CNButton(
+              config: config,
+              label: label,
+              customIcon: icon,
+              enabled: enabled,
+              tint: tint,
+              onPressed: onPressed,
+            );
+    }
+    if (_glass(context) && style == NeoButtonStyle.clearGlass) {
+      return Semantics(
+        button: true,
+        enabled: enabled,
+        label: label,
+        excludeSemantics: true,
+        onTap: onPressed,
+        child: Opacity(
+          opacity: enabled ? 1 : .45,
+          child: glass.LiquidGlass(
+            glass: glass.Glass.clear,
+            onPressed: onPressed,
+            child: Container(
+              height: height,
+              width: _only ? height : null,
+              padding: EdgeInsets.symmetric(
+                horizontal: _only ? 0 : height * .4,
+              ),
+              alignment: _only ? Alignment.center : null,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (icon != null)
+                    Icon(
+                      icon,
+                      size: height * .5,
+                      color: foregroundColor ?? tint,
+                    ),
+                  if (!_only && icon != null) const SizedBox(width: 7),
+                  if (!_only)
+                    Text(
+                      label,
+                      style: TextStyle(
+                        color: foregroundColor ?? tint,
+                        fontSize: height * .41,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    final kind = switch (style) {
+      NeoButtonStyle.plain => glass.GlassButtonStyle.plain,
+      NeoButtonStyle.gray ||
+      NeoButtonStyle.tinted ||
+      NeoButtonStyle.bordered => glass.GlassButtonStyle.bordered,
+      NeoButtonStyle.filled || NeoButtonStyle.borderedProminent =>
+        glass.GlassButtonStyle.borderedProminent,
+      NeoButtonStyle.prominentGlass => glass.GlassButtonStyle.glassProminent,
+      _ => glass.GlassButtonStyle.glass,
+    };
+    final color = style == NeoButtonStyle.gray ? null : accent;
+    final fg =
+        foregroundColor ??
+        (style == NeoButtonStyle.gray
+            ? Theme.of(context).colorScheme.onSurface
+            : style == NeoButtonStyle.plain
+            ? tint
+            : null);
+    final scale = glass.GlassControlSize.values.byName(size.name);
+    final button = icon == null
+        ? glass.GlassButton(
+            onPressed: onPressed,
+            style: kind,
+            tint: color,
+            foregroundColor: fg,
+            size: scale,
+            child: Text(label),
+          )
+        : glass.GlassButton.icon(
+            icon: icon!,
+            label: _only ? null : Text(label),
+            semanticLabel: _only ? label : null,
+            onPressed: onPressed,
+            style: kind,
+            tint: color,
+            foregroundColor: fg,
+            size: scale,
+          );
+    if (style == NeoButtonStyle.bordered ||
+        style == NeoButtonStyle.borderedProminent) {
+      return DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: ShapeDecoration(
+          shape: StadiumBorder(
+            side: BorderSide(
+              width: 1,
+              color: accent.withValues(alpha: enabled ? .6 : .2),
+            ),
+          ),
+        ),
+        child: button,
+      );
+    }
+    return button;
+  }
+}
+
+/// Adjacent glass buttons blend within the group's spacing threshold.
+class NeoGlassButtonGroup extends StatelessWidget {
+  const NeoGlassButtonGroup({
+    super.key,
+    required this.children,
+    this.spacing = 12,
+    this.gap = 4,
+  }) : assert(spacing >= 0 && gap >= 0);
+  final List<NeoButton> children;
+  final double spacing, gap;
+  @override
+  Widget build(BuildContext context) {
+    final row = Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: gap,
+      children: children,
+    );
+    return _glass(context)
+        ? glass.GlassGroup(spacing: spacing, child: row)
+        : row;
+  }
 }
 
 bool _glass(BuildContext context) =>

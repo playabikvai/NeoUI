@@ -22,9 +22,13 @@ class MovingLens extends StatefulWidget {
     this.toggleSide = 0,
     this.tint,
     this.track,
+    this.frame,
   });
   final double pressed, position;
   final Widget child;
+  // A switch uses the exact animated transform to clip its track refraction.
+  final Widget Function(Widget lens, double offset, double sx, double sy)?
+  frame;
   final bool slider;
   final double toggleSide;
   final Color? tint;
@@ -109,8 +113,9 @@ class _MovingLensState extends State<MovingLens>
           (widget.slider ? .865 + .715 * t : 1 + .58 * t) * (1 + stretch);
       final sy =
           (widget.slider ? .833 + .75 * t : 1 + .58 * t) * (1 - stretch * .55);
-      return Transform.translate(
-        offset: Offset(drift + lag * t + 2.2 * widget.toggleSide * t, 0),
+      final shift = drift + lag * t + 2.2 * widget.toggleSide * t;
+      final lens = Transform.translate(
+        offset: Offset(shift, 0),
         transformHitTests: false,
         child: Transform.scale(
           scaleX: sx,
@@ -131,6 +136,7 @@ class _MovingLensState extends State<MovingLens>
           ),
         ),
       );
+      return widget.frame?.call(lens, shift, sx, sy) ?? lens;
     },
   );
 }

@@ -257,43 +257,63 @@ class _GlassToggleState extends State<GlassToggle>
                     builder: (context, _) {
                       final p = _position.value.clamp(0.0, 1.0);
                       final x = ControlMetrics.thumbInset + _travel * p;
-                      return Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          Positioned.fill(
-                            child: CustomPaint(
-                              painter: _Track(
-                                Color.lerp(off, on, p)!,
-                                _rtl ? 1 - p : p,
-                                _press.value.clamp(0.0, 1.0),
-                              ),
+                      return MovingLens(
+                        pressed: _press.value,
+                        position: _rtl ? -x : x,
+                        toggleSide: (_rtl ? -1 : 1) * (2 * p - 1),
+                        tint: Color.lerp(off, on, p),
+                        frame: (lens, shift, sx, sy) {
+                          const width = ControlMetrics.toggleThumbWidth;
+                          const height =
+                              ControlMetrics.toggleHeight -
+                              2 * ControlMetrics.thumbInset;
+                          final center = x + width / 2;
+                          final lensRect = Rect.fromCenter(
+                            center: Offset(
+                              (_rtl
+                                      ? ControlMetrics.toggleWidth - center
+                                      : center) +
+                                  shift,
+                              ControlMetrics.toggleHeight / 2,
                             ),
-                          ),
-                          if (labels)
-                            Positioned.fill(
-                              child: GlassToggleLabels(
-                                position: p,
-                                pressed: _press.value,
+                            width: width * sx,
+                            height: height * sy,
+                          );
+                          return Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              Positioned.fill(
+                                child: CustomPaint(
+                                  painter: _Track(
+                                    lensRect,
+                                    Color.lerp(off, on, p)!,
+                                    _rtl ? 1 - p : p,
+                                    _press.value.clamp(0.0, 1.0),
+                                  ),
+                                ),
                               ),
-                            ),
-                          PositionedDirectional(
-                            start: x,
-                            top: ControlMetrics.thumbInset,
-                            bottom: ControlMetrics.thumbInset,
-                            width: ControlMetrics.toggleThumbWidth,
-                            child: MovingLens(
-                              pressed: _press.value,
-                              position: _rtl ? -x : x,
-                              toggleSide: (_rtl ? -1 : 1) * (2 * p - 1),
-                              tint: Color.lerp(off, on, p),
-                              child: GlassThumb(
-                                pressed: 0,
-                                color: GlassColors.thumb,
-                                mode: widget.mode,
+                              if (labels)
+                                Positioned.fill(
+                                  child: GlassToggleLabels(
+                                    position: p,
+                                    pressed: _press.value,
+                                  ),
+                                ),
+                              PositionedDirectional(
+                                start: x,
+                                top: ControlMetrics.thumbInset,
+                                bottom: ControlMetrics.thumbInset,
+                                width: ControlMetrics.toggleThumbWidth,
+                                child: lens,
                               ),
-                            ),
-                          ),
-                        ],
+                            ],
+                          );
+                        },
+                        child: GlassThumb(
+                          pressed: 0,
+                          color: GlassColors.thumb,
+                          mode: widget.mode,
+                        ),
                       );
                     },
                   ),
@@ -309,12 +329,34 @@ class _GlassToggleState extends State<GlassToggle>
 
 // Pinch the underlying track toward the lens centre, mirroring in RTL.
 class _Track extends CustomPainter {
-  const _Track(this.color, this.position, this.t);
+  final Rect lens;
+  const _Track(this.lens, this.color, this.position, this.t);
   final Color color;
   final double position, t;
   @override
   void paint(Canvas c, Size size) {
     final w = size.width, h = size.height / 2;
+    final base = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      Radius.circular(h),
+    );
+    final clip = RRect.fromRectAndRadius(
+      lens,
+      Radius.circular(lens.height / 2),
+    );
+    if (t == 0) {
+      c.drawRRect(base, Paint()..color = color);
+      return;
+    }
+    // Keep the unaltered stadium visible everywhere outside the moving lens.
+    c.drawPath(
+      Path.combine(
+        PathOperation.difference,
+        Path()..addRRect(base),
+        Path()..addRRect(clip),
+      ),
+      Paint()..color = color,
+    );
     // Mirror the same circular cap for both directions. The shoulder
     // narrows just inside the lens instead of tapering all the way to a tip.
     final amount = t * (2 * position - 1).abs();
@@ -342,6 +384,7 @@ class _Track extends CustomPainter {
       ..arcToPoint(Offset(h, 0), radius: Radius.circular(h))
       ..close();
     c.save();
+    c.clipRRect(clip);
     if (position < .5) {
       c.translate(w, 0);
       c.scale(-1, 1);
@@ -352,5 +395,8 @@ class _Track extends CustomPainter {
 
   @override
   bool shouldRepaint(_Track old) =>
-      old.t != t || old.position != position || old.color != color;
+      old.lens != lens ||
+      old.t != t ||
+      old.position != position ||
+      old.color != color;
 }

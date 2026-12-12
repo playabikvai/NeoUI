@@ -1,3 +1,5 @@
+import "buttons.dart";
+
 import "package:firebase_core/firebase_core.dart";
 import 'package:material_ui/material_ui.dart';
 import 'package:neoui/neoui.dart';
@@ -189,6 +191,24 @@ class _GalleryState extends State<Gallery> {
                           }),
                         ),
                       ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Builder(
+                    builder: (context) => Center(
+                      child: NeoButton(
+                        label: "Buttons",
+                        icon: Icons.widgets,
+                        style: NeoButtonStyle.prominentGlass,
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => NeoTheme(
+                              glassEnabled: glass,
+                              child: const ButtonsPage(),
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ],

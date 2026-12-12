@@ -5,6 +5,48 @@ import 'package:neoui_gallery/main.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  testWidgets(
+    'button gallery opens on demand and responds to style, size and group actions',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 720);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(const Gallery());
+      await tester.pumpAndSettle();
+      expect(find.byType(NeoGlassButtonGroup), findsNothing);
+      await tester.ensureVisible(find.text('Buttons'));
+      await tester.tap(find.text('Buttons'));
+      await tester.pumpAndSettle();
+      expect(find.byType(NeoGlassButtonGroup), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.unfold_more));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<NeoGlassButtonGroup>(find.byType(NeoGlassButtonGroup))
+            .gap,
+        30,
+      );
+      await tester.tap(find.byIcon(Icons.unfold_less));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.chevron_right));
+      await tester.pumpAndSettle();
+      expect(find.text('Sunset'), findsOneWidget);
+      await tester.tap(find.text('XL'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Tinted'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pressed · Tinted'), findsOneWidget);
+      await tester.tap(find.byType(NeoSwitch));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widgetList<NeoButton>(find.byType(NeoButton))
+            .where((b) => b.onPressed == null),
+        hasLength(9),
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
   testWidgets('held slider retains the pointer outside Title size', (
     tester,
   ) async {

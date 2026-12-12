@@ -1,9 +1,57 @@
+import "package:flutter/rendering.dart" show RenderRepaintBoundary;
 import "package:neoui/src/moving_lens.dart";
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:neoui/neoui.dart';
 
 void main() {
+  testWidgets('track stays full height beyond the lens while closing', (
+    tester,
+  ) async {
+    final key = GlobalKey();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: NeoTheme(
+          child: Center(
+            child: RepaintBoundary(
+              key: key,
+              child: ColoredBox(
+                color: const Color(0xffffffff),
+                child: NeoSwitch(value: true, onChanged: (_) {}),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final finger = await tester.startGesture(
+      tester.getCenter(find.byType(NeoSwitch)),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    await finger.cancel();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 95));
+    final boundary =
+        key.currentContext!.findRenderObject() as RenderRepaintBoundary;
+    await tester.runAsync(() async {
+      final image = await boundary.toImage(pixelRatio: 5);
+      try {
+        final bytes = (await image.toByteData())!;
+        // Both shoulders at x=26 are outside the partially collapsed lens.
+        for (final y in [1, image.height - 2]) {
+          final offset = (y * image.width + 130) * 4;
+          expect(
+            bytes.getUint8(offset + 1) - bytes.getUint8(offset),
+            greaterThan(65),
+          );
+        }
+      } finally {
+        image.dispose();
+      }
+    });
+    await tester.pumpAndSettle();
+  });
   testWidgets(
     'held lenses drift without changing values and settle on release',
     (tester) async {
