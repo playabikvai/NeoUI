@@ -42,7 +42,13 @@ class _GalleryState extends State<Gallery> {
     colorScheme: ColorScheme.fromSeed(
       seedColor: const Color(0xff007aff),
       brightness: brightness,
-      primary: const Color(0xff087cff),
+      primary: brightness == Brightness.dark
+          ? const Color(0xff0a84ff)
+          : const Color(0xff007aff),
+      surface: brightness == Brightness.dark
+          ? const Color(0xff1c1c1e)
+          : Colors.white,
+      onSurface: brightness == Brightness.dark ? Colors.white : Colors.black,
     ),
     scaffoldBackgroundColor: brightness == Brightness.light
         ? const Color(0xfff2f2f7)
@@ -174,7 +180,8 @@ class _GalleryState extends State<Gallery> {
                     ),
                   ),
                   const SizedBox(height: 24),
-                  NeoGlassCard(
+                  _Panel(
+                    padding: const EdgeInsets.all(16),
                     child: Column(
                       children: [
                         const Text(
@@ -182,14 +189,16 @@ class _GalleryState extends State<Gallery> {
                           style: TextStyle(fontWeight: FontWeight.w600),
                         ),
                         const SizedBox(height: 12),
-                        NeoButton(
-                          label: 'Restore defaults',
-                          onPressed: () => setState(() {
-                            glass = true;
-                            switchValue = true;
-                            size.value = 36;
-                            mode = ThemeMode.light;
-                          }),
+                        NeoButtonSurface(
+                          child: NeoButton(
+                            label: 'Restore defaults',
+                            onPressed: () => setState(() {
+                              glass = true;
+                              switchValue = true;
+                              size.value = 36;
+                              mode = ThemeMode.light;
+                            }),
+                          ),
                         ),
                       ],
                     ),
@@ -209,8 +218,19 @@ class _GalleryState extends State<Gallery> {
                               style: NeoButtonStyle.prominentGlass,
                               onPressed: () => Navigator.of(context).push(
                                 PageRouteBuilder<void>(
-                                  transitionDuration: Duration.zero,
-                                  reverseTransitionDuration: Duration.zero,
+                                  transitionDuration: const Duration(
+                                    milliseconds: 220,
+                                  ),
+                                  reverseTransitionDuration: const Duration(
+                                    milliseconds: 180,
+                                  ),
+                                  transitionsBuilder: (_, a, _, child) =>
+                                      FadeTransition(
+                                        opacity: a.drive(
+                                          CurveTween(curve: Curves.easeInOut),
+                                        ),
+                                        child: RepaintBoundary(child: child),
+                                      ),
                                   pageBuilder: (_, _, _) => NeoTheme(
                                     glassEnabled: glass,
                                     child: NeoButtonSurface(

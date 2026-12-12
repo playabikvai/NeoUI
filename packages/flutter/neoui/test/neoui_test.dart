@@ -1,3 +1,6 @@
+import 'dart:ui' as ui;
+
+import 'package:neoui/src/group_surface.dart';
 import "package:flutter/rendering.dart" show RenderRepaintBoundary;
 import "package:neoui/src/moving_lens.dart";
 import 'package:flutter_test/flutter_test.dart';
@@ -5,6 +8,21 @@ import 'package:material_ui/material_ui.dart';
 import 'package:neoui/neoui.dart';
 
 void main() {
+  test('all three fills survive separation and rejoining', () async {
+    for (final gap in [5.0, 8.125, 15.99, 16.0, 30.0, 13.2, 5.0]) {
+      final recorder = ui.PictureRecorder();
+      GroupSurface(3, gap, 16).paint(Canvas(recorder), Size(144 + gap * 2, 38));
+      final picture = recorder.endRecording();
+      final image = await picture.toImage(210, 38);
+      final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+      for (int i = 0; i < 3; i++) {
+        final x = (24 + i * (48 + gap)).round();
+        expect(data!.getUint8((19 * 210 + x) * 4 + 3), greaterThan(120));
+      }
+      image.dispose();
+      picture.dispose();
+    }
+  });
   testWidgets(
     'short taps fade both ways, repeat and held buttons keep moving',
     (tester) async {
@@ -36,10 +54,17 @@ void main() {
           )
           .transform
           .storage[0];
-      await tester.tap(button);
+      await tester.tapAt(
+        tester.getRect(button).centerLeft + const Offset(4, 0),
+      );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       final middle = alpha();
+      final decoration =
+          tester.widget<DecoratedBox>(visual).decoration as ShapeDecoration;
+      final light = decoration.gradient! as RadialGradient;
+      expect((light.center as Alignment).x, lessThan(0));
+      expect(light.colors.every((c) => c.r == c.b && c.g == c.b), isTrue);
       expect(middle, inExclusiveRange(0, .34));
       await tester.pump(const Duration(milliseconds: 60));
       expect(alpha(), greaterThan(middle));

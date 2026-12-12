@@ -74,8 +74,8 @@ void main() {
             find.descendant(of: heart, matching: find.byType(Transform)).first,
           )
           .transform;
-      expect(matrix.storage[0], greaterThan(1.1));
-      expect(matrix.storage[13], lessThan(0));
+      expect(matrix.storage[0], inExclusiveRange(1, 1.13));
+      expect(matrix.storage[13], equals(0));
       await finger.up();
       await tester.pumpAndSettle();
       expect(find.byIcon(Icons.favorite), findsOneWidget);

@@ -1,3 +1,8 @@
+// ignore: implementation_imports
+import 'package:adaptive_liquid_glass/src/interaction/glass_press_controller.dart';
+// ignore: implementation_imports
+import 'package:adaptive_liquid_glass/src/core/glass_constants.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
@@ -33,7 +38,8 @@ class _ButtonMotionState extends State<ButtonMotion>
   int? pointer;
   bool reduce = false;
   bool focused = false;
-  double direction = 1;
+  Alignment origin = Alignment.center;
+  double growth = .06;
 
   void _status(AnimationStatus status) {
     if (status == AnimationStatus.completed &&
@@ -43,10 +49,17 @@ class _ButtonMotionState extends State<ButtonMotion>
     if (status == AnimationStatus.dismissed) phase.reset();
   }
 
-  void _press() {
+  void _press([Offset? hit]) {
     if (reduce) return;
     // A second press can interrupt either half of the pulse.
-    direction = -direction;
+    final size = context.size!;
+    origin = hit == null || size.isEmpty
+        ? Alignment.center
+        : Alignment(2 * hit.dx / size.width - 1, 2 * hit.dy / size.height - 1);
+    growth = (pressScaleFor(GlassConstants.standard.motion, size) - 1).clamp(
+      .02,
+      widget.buoyant ? .095 : .065,
+    );
     if (!phase.isAnimating) phase.repeat();
     if (light.value > .22) {
       light
@@ -124,7 +137,7 @@ class _ButtonMotionState extends State<ButtonMotion>
               ? (e) {
                   if (pointer == null) {
                     pointer = e.pointer;
-                    _press();
+                    _press(e.localPosition);
                   }
                 }
               : null,
@@ -144,24 +157,17 @@ class _ButtonMotionState extends State<ButtonMotion>
               child: ExcludeFocus(child: IgnorePointer(child: widget.child)),
               builder: (context, child) {
                 final t = Curves.easeInOut.transform(light.value);
-                final wave = math.sin(phase.value * math.pi * 2) * direction;
-                final pulse = math.sin(t * math.pi);
-                final sx =
-                    1 +
-                    (widget.buoyant ? .146 : .062) * t +
-                    .014 * t * wave +
-                    .016 * pulse;
-                final sy =
-                    1 + (widget.buoyant ? .16 : .075) * t - .023 * t * wave;
+                final wave = math.sin(phase.value * math.pi * 2);
+                final stretch = .012 * t * wave;
+                final scale = 1 + growth * Curves.easeOutBack.transform(t);
                 return Transform(
                   alignment: Alignment.center,
                   transformHitTests: false,
-                  transform: Matrix4.diagonal3Values(sx, sy, 1)
-                    ..setTranslationRaw(
-                      0,
-                      widget.buoyant ? -4 * pulse - (2 + 1.6 * wave) * t : 0,
-                      0,
-                    ),
+                  transform: Matrix4.diagonal3Values(
+                    scale + stretch,
+                    scale - stretch,
+                    1,
+                  ),
                   child: DecoratedBox(
                     position: DecorationPosition.foreground,
                     decoration: ShapeDecoration(
@@ -175,13 +181,12 @@ class _ButtonMotionState extends State<ButtonMotion>
                       ),
                       gradient: t == 0
                           ? null
-                          : LinearGradient(
-                              begin: Alignment(-.9 + .25 * wave, -1),
-                              end: Alignment(.7, 1),
+                          : RadialGradient(
+                              center: origin,
+                              radius: 1.25,
                               colors: [
                                 Color.fromRGBO(255, 255, 255, .34 * t),
-                                Color.fromRGBO(255, 255, 255, .12 * t),
-                                Color.fromRGBO(69, 166, 255, .23 * t),
+                                Color.fromRGBO(255, 255, 255, .04 * t),
                               ],
                             ),
                     ),

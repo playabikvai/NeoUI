@@ -1,3 +1,4 @@
+import 'src/presentations.dart';
 import 'src/group_surface.dart';
 import 'src/button_motion.dart';
 
@@ -207,26 +208,7 @@ class NeoButton extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            if (icon != null)
-              AnimatedSwitcher(
-                duration: MediaQuery.disableAnimationsOf(context)
-                    ? Duration.zero
-                    : const Duration(milliseconds: 380),
-                transitionBuilder: (child, a) => ScaleTransition(
-                  scale: CurvedAnimation(
-                    parent: a,
-                    curve: Curves.elasticOut,
-                    reverseCurve: Curves.easeOut,
-                  ),
-                  child: child,
-                ),
-                child: Icon(
-                  icon,
-                  key: ValueKey(icon),
-                  color: fg,
-                  size: height * .51,
-                ),
-              ),
+            if (icon != null) Icon(icon, color: fg, size: height * .51),
             if (icon != null && !_only) const SizedBox(width: 7),
             if (!_only)
               Flexible(
@@ -254,23 +236,18 @@ class NeoButton extends StatelessWidget {
         child: flat
             ? DecoratedBox(
                 decoration: ShapeDecoration(
-                  shape: const StadiumBorder(
-                    side: BorderSide(color: Color(0x70ffffff), width: .7),
-                  ),
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: clear
-                        ? const [
-                            Color(0x55ffffff),
-                            Color(0x15ffffff),
-                            Color(0x30ffffff),
-                          ]
-                        : [
+                  shape: const StadiumBorder(),
+                  color: clear ? const Color(0x35ffffff) : null,
+                  gradient: clear
+                      ? null
+                      : LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
                             fill.withValues(alpha: prominent ? .86 : .22),
                             fill.withValues(alpha: prominent ? 1 : .12),
                           ],
-                  ),
+                        ),
                 ),
                 child: content,
               )
@@ -652,8 +629,8 @@ class NeoColorWell extends StatelessWidget {
             ),
           ],
         )
-      : glass.GlassColorPicker(
-          label: Text(label),
+      : ColorControl(
+          label: label,
           value: color,
           supportsOpacity: supportsAlpha,
           onChanged: onChanged,
@@ -686,12 +663,9 @@ class NeoPopUpButton<T extends Object> extends StatelessWidget {
             semanticLabel: semanticLabel,
             onChanged: (v) => onChanged?.call(v),
           )
-        : glass.GlassPicker<T>(
-            items: [
-              for (final e in items.entries)
-                glass.GlassPickerItem<T>(value: e.key, label: e.value),
-            ],
-            selected: value,
+        : AnchorMenu<T>(
+            items: items,
+            value: value,
             onChanged: onChanged,
             semanticLabel: semanticLabel,
           );
