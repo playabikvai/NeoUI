@@ -1,0 +1,25 @@
+name: Stage Android preview for signing
+on:
+  push:
+    branches: [build/stage-preview-11]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49011782226
+          name: NeoUI-arm64
+      - name: Stage the preview APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git init -b downloads/stage-preview-11
+          git add app-release.apk
+          git -c user.name=github-actions -c user.email=github-actions[bot]@users.noreply.github.com commit -m 'Stage Android preview from run 49011782226'
+          gh auth setup-git
+          git push "https://github.com/$GITHUB_REPOSITORY.git" HEAD:refs/heads/downloads/stage-preview-11
