@@ -207,7 +207,8 @@ class NeoButton extends StatelessWidget {
         .dependOnInheritedWidgetOfExactType<NeoButtonSurface>();
     final flat = surface != null;
     final fixedGlass = surface?.lightGlass ?? false;
-    final wideProminent = prominent && leading != null;
+    final wideProminent =
+        prominent && !_only && (fixedGlass || leading != null);
     final light = Theme.of(context).brightness == Brightness.light;
     if (wideProminent ||
         _glass(context) &&

@@ -83,6 +83,7 @@ void main() {
         of: prominent,
         matching: find.byType(NeoButton),
       );
+      expect(tester.widget<NeoButton>(sample).leading, isNull);
       final box = tester.getSize(sample);
       expect(box.width / box.height, closeTo(6.65, .05));
       final heart = find.ancestor(
