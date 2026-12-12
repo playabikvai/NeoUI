@@ -1,3 +1,5 @@
+import 'src/button_motion.dart';
+
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, TargetPlatform;
 
@@ -118,6 +120,14 @@ class NeoButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return ButtonMotion(
+      label: label,
+      activate: onPressed,
+      child: _surface(context),
+    );
+  }
+
+  Widget _surface(BuildContext context) {
     final enabled = onPressed != null;
     final accent = tint ?? Theme.of(context).colorScheme.primary;
     final height = const [28.0, 32.0, 38.0, 46.0, 54.0][size.index];

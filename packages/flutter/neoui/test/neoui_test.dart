@@ -5,6 +5,67 @@ import 'package:material_ui/material_ui.dart';
 import 'package:neoui/neoui.dart';
 
 void main() {
+  testWidgets(
+    'short taps fade both ways, repeat and held buttons keep moving',
+    (tester) async {
+      var hits = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: NeoTheme(
+            child: Scaffold(
+              body: Center(
+                child: NeoButton(label: 'Tap', onPressed: () => hits++),
+              ),
+            ),
+          ),
+        ),
+      );
+      final button = find.byType(NeoButton);
+      final visual = find
+          .descendant(of: button, matching: find.byType(DecoratedBox))
+          .first;
+      double alpha() {
+        final d =
+            tester.widget<DecoratedBox>(visual).decoration as ShapeDecoration;
+        return d.gradient?.colors.first.a ?? 0;
+      }
+
+      double scale() => tester
+          .widget<Transform>(
+            find.descendant(of: button, matching: find.byType(Transform)).first,
+          )
+          .transform
+          .storage[0];
+      await tester.tap(button);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      final middle = alpha();
+      expect(middle, inExclusiveRange(0, .34));
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(alpha(), greaterThan(middle));
+      await tester.pump(const Duration(milliseconds: 110));
+      expect(alpha(), inExclusiveRange(0, .34));
+      for (var i = 0; i < 5; i++) {
+        await tester.tap(button);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 90));
+        expect(scale(), greaterThan(1));
+      }
+      expect(hits, 6);
+      await tester.pumpAndSettle();
+      expect(alpha(), 0);
+      final g = await tester.startGesture(tester.getCenter(button));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      final held = scale();
+      await tester.pump(const Duration(milliseconds: 420));
+      expect(scale(), isNot(held));
+      await g.cancel();
+      await tester.pumpAndSettle();
+      expect(scale(), 1);
+      expect(hits, 6);
+    },
+  );
   testWidgets('track stays full height beyond the lens while closing', (
     tester,
   ) async {
@@ -138,13 +199,13 @@ void main() {
     );
     await tester.pumpWidget(scene());
     expect(find.byType(NeoGlassContainer), findsOneWidget);
-    await tester.tap(find.text('ذخیره'));
+    await tester.tap(find.byType(NeoButton));
     await tester.tap(find.byType(NeoSwitch));
     await tester.pumpAndSettle();
     expect(count, 1);
     expect(value, isTrue);
     await tester.pumpWidget(scene(enabled: false));
-    await tester.tap(find.text('ذخیره'), warnIfMissed: false);
+    await tester.tap(find.byType(NeoButton), warnIfMissed: false);
     await tester.pumpAndSettle();
     expect(count, 1);
     expect(tester.takeException(), isNull);

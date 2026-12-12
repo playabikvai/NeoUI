@@ -201,8 +201,20 @@ class _GalleryState extends State<Gallery> {
                         icon: Icons.widgets,
                         style: NeoButtonStyle.prominentGlass,
                         onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => NeoTheme(
+                          PageRouteBuilder<void>(
+                            allowSnapshotting: false,
+                            transitionDuration: const Duration(
+                              milliseconds: 185,
+                            ),
+                            reverseTransitionDuration: const Duration(
+                              milliseconds: 155,
+                            ),
+                            transitionsBuilder: (_, animation, _, child) =>
+                                FadeTransition(
+                                  opacity: animation,
+                                  child: child,
+                                ),
+                            pageBuilder: (_, _, _) => NeoTheme(
                               glassEnabled: glass,
                               child: const ButtonsPage(),
                             ),

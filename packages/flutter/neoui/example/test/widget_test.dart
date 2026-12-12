@@ -15,10 +15,29 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(NeoGlassButtonGroup), findsNothing);
       await tester.ensureVisible(find.text('Buttons'));
-      await tester.tap(find.text('Buttons'));
+      final homePosition = tester.getCenter(find.text('Restore defaults'));
+      await tester.tap(
+        find.ancestor(
+          of: find.text('Buttons'),
+          matching: find.byType(NeoButton),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(find.byType(NeoGlassButtonGroup), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.unfold_more));
+      await tester.tap(
+        find.ancestor(
+          of: find.byIcon(Icons.unfold_more),
+          matching: find.byType(NeoButton),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 210));
+      expect(
+        tester
+            .widget<NeoGlassButtonGroup>(find.byType(NeoGlassButtonGroup))
+            .gap,
+        greaterThan(30),
+      );
       await tester.pumpAndSettle();
       expect(
         tester
@@ -26,14 +45,29 @@ void main() {
             .gap,
         30,
       );
-      await tester.tap(find.byIcon(Icons.unfold_less));
+      await tester.tap(
+        find.ancestor(
+          of: find.byIcon(Icons.unfold_less),
+          matching: find.byType(NeoButton),
+        ),
+      );
       await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.chevron_right));
+      await tester.tap(
+        find.ancestor(
+          of: find.byIcon(Icons.chevron_right),
+          matching: find.byType(NeoButton),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(find.text('Sunset'), findsOneWidget);
       await tester.tap(find.text('XL'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Tinted'));
+      await tester.tap(
+        find.ancestor(
+          of: find.text('Tinted'),
+          matching: find.byType(NeoButton),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(find.text('Pressed · Tinted'), findsOneWidget);
       await tester.tap(find.byType(NeoSwitch));
@@ -44,6 +78,12 @@ void main() {
             .where((b) => b.onPressed == null),
         hasLength(9),
       );
+      await tester.pageBack();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(tester.getCenter(find.text('Restore defaults')), homePosition);
+      await tester.pumpAndSettle();
+      expect(find.byType(NeoGlassButtonGroup), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
@@ -205,7 +245,12 @@ void main() {
         tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
         ThemeMode.dark,
       );
-      await tester.tap(find.text('Restore defaults'));
+      await tester.tap(
+        find.ancestor(
+          of: find.text('Restore defaults'),
+          matching: find.byType(NeoButton),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(tester.widget<NeoSlider>(find.byType(NeoSlider)).value, 36);
       expect(tester.takeException(), isNull);
