@@ -17,7 +17,7 @@ class _ButtonsPageState extends State<ButtonsPage> {
     'Bordered prominent',
     'Filled',
     'Glass',
-    'Continue with Google',
+    'Prominent',
     'Clear glass',
   ];
   int size = 2;
@@ -32,47 +32,50 @@ class _ButtonsPageState extends State<ButtonsPage> {
   @override
   Widget build(BuildContext context) {
     final scale = NeoButtonSize.values[size];
-    return Scaffold(
-      appBar: AppBar(title: const Text('Buttons')),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
-            children: [
-              const _PaletteCard(),
-              const SizedBox(height: 20),
-              NeoSegmentedControl(
-                labels: const ['XS', 'S', 'M', 'L', 'XL'],
-                selectedIndex: size,
-                onChanged: (v) => setState(() => size = v),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  const Expanded(child: Text('Enabled')),
-                  NeoSwitch(
-                    value: enabled,
-                    onChanged: (v) => setState(() => enabled = v),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Semantics(
-                liveRegion: true,
-                child: ValueListenableBuilder<String>(
-                  valueListenable: result,
-                  builder: (_, text, _) =>
-                      Text(text, textAlign: TextAlign.center),
+    return NeoButtonSurface(
+      lightGlass: true,
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Buttons')),
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
+              children: [
+                const _PaletteCard(),
+                const SizedBox(height: 20),
+                NeoSegmentedControl(
+                  labels: const ['XS', 'S', 'M', 'L', 'XL'],
+                  selectedIndex: size,
+                  onChanged: (v) => setState(() => size = v),
                 ),
-              ),
-              const SizedBox(height: 12),
-              _PanelButtons(
-                enabled: enabled,
-                scale: scale,
-                onTap: (name) => result.value = 'Pressed · $name',
-              ),
-            ],
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    const Expanded(child: Text('Enabled')),
+                    NeoSwitch(
+                      value: enabled,
+                      onChanged: (v) => setState(() => enabled = v),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Semantics(
+                  liveRegion: true,
+                  child: ValueListenableBuilder<String>(
+                    valueListenable: result,
+                    builder: (_, text, _) =>
+                        Text(text, textAlign: TextAlign.center),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _PanelButtons(
+                  enabled: enabled,
+                  scale: scale,
+                  onTap: (name) => result.value = 'Pressed · $name',
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -144,7 +147,11 @@ class _PaletteCardState extends State<_PaletteCard> {
   Widget build(BuildContext context) {
     final liked = favorites.contains(page);
     return RepaintBoundary(
-      child: DecoratedBox(
+      child: AnimatedContainer(
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 320),
+        curve: Curves.easeInOut,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(26),
           gradient: LinearGradient(
@@ -160,8 +167,9 @@ class _PaletteCardState extends State<_PaletteCard> {
               Align(
                 alignment: AlignmentDirectional.centerEnd,
                 child: NeoButton.icon(
+                  key: ValueKey(page),
                   style: NeoButtonStyle.clearGlass,
-                  foregroundColor: Colors.white,
+                  foregroundColor: Colors.black,
                   label: liked ? 'Remove favorite' : 'Favorite',
                   icon: liked ? Icons.favorite : Icons.favorite_border,
                   onPressed: () => setState(() {

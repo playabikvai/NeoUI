@@ -77,7 +77,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.byType(NeoGlassButtonGroup), findsOneWidget);
-      final prominent = find.text('Continue with Google');
+      final prominent = find.text('Prominent');
       expect(prominent, findsOneWidget);
       final sample = find.ancestor(
         of: prominent,
@@ -100,7 +100,20 @@ void main() {
       expect(matrix.storage[0], inExclusiveRange(1, 1.13));
       expect(matrix.storage[13], equals(0));
       await finger.up();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 95));
+      final fill = find
+          .ancestor(
+            of: find.byIcon(Icons.favorite),
+            matching: find.byType(FadeTransition),
+          )
+          .first;
+      expect(
+        tester.widget<FadeTransition>(fill).opacity.value,
+        closeTo(.5, .05),
+      );
       await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.favorite_border), findsNothing);
       expect(find.byIcon(Icons.favorite), findsOneWidget);
       await tester.tap(
         find.ancestor(
@@ -136,7 +149,25 @@ void main() {
           matching: find.byType(NeoButton),
         ),
       );
+      await tester.pump();
+      Color cardStart() {
+        final box = tester.widget<DecoratedBox>(
+          find
+              .ancestor(
+                of: find.text('Sunset'),
+                matching: find.byType(DecoratedBox),
+              )
+              .first,
+        );
+        return (box.decoration as BoxDecoration).gradient!.colors.first;
+      }
+
+      final before = cardStart();
+      await tester.pump(const Duration(milliseconds: 160));
+      final mid = cardStart();
       await tester.pumpAndSettle();
+      expect(mid, isNot(before));
+      expect(mid, isNot(cardStart()));
       expect(find.text('Sunset'), findsOneWidget);
       await tester.tap(find.text('XL'));
       await tester.pumpAndSettle();

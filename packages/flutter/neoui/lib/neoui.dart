@@ -92,9 +92,14 @@ enum NeoButtonSize { mini, small, regular, large, extraLarge }
 
 /// For flat or gradient backgrounds that need no live backdrop sampling.
 class NeoButtonSurface extends InheritedWidget {
-  const NeoButtonSurface({super.key, required super.child});
+  const NeoButtonSurface({
+    super.key,
+    required super.child,
+    this.lightGlass = false,
+  });
+  final bool lightGlass;
   @override
-  bool updateShouldNotify(NeoButtonSurface old) => false;
+  bool updateShouldNotify(NeoButtonSurface old) => old.lightGlass != lightGlass;
 }
 
 class _Joined extends InheritedWidget {
@@ -198,8 +203,10 @@ class NeoButton extends StatelessWidget {
     }
     final clear = style == NeoButtonStyle.clearGlass;
     final prominent = style == NeoButtonStyle.prominentGlass;
-    final flat =
-        context.dependOnInheritedWidgetOfExactType<NeoButtonSurface>() != null;
+    final surface = context
+        .dependOnInheritedWidgetOfExactType<NeoButtonSurface>();
+    final flat = surface != null;
+    final fixedGlass = surface?.lightGlass ?? false;
     final wideProminent = prominent && leading != null;
     final light = Theme.of(context).brightness == Brightness.light;
     if (wideProminent ||
@@ -209,7 +216,10 @@ class NeoButton extends StatelessWidget {
           foregroundColor ??
           (prominent
               ? Colors.white
-              : tint ?? Theme.of(context).colorScheme.onSurface);
+              : tint ??
+                    (fixedGlass
+                        ? Colors.black
+                        : Theme.of(context).colorScheme.onSurface));
       final content = Container(
         height: height,
         width: wideProminent
@@ -227,7 +237,23 @@ class NeoButton extends StatelessWidget {
               SizedBox.square(dimension: height * .4, child: leading),
               SizedBox(width: height * .22),
             ],
-            if (icon != null) Icon(icon, color: fg, size: height * .51),
+            if (icon != null)
+              if (clear && _only && fixedGlass)
+                AnimatedSwitcher(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 190),
+                  switchInCurve: Curves.easeInOut,
+                  switchOutCurve: Curves.easeInOut,
+                  child: Icon(
+                    icon,
+                    key: ValueKey(icon),
+                    color: fg,
+                    size: height * .51,
+                  ),
+                )
+              else
+                Icon(icon, color: fg, size: height * .51),
             if (icon != null && !_only) const SizedBox(width: 7),
             if (!_only)
               Flexible(
@@ -299,7 +325,7 @@ class NeoButton extends StatelessWidget {
         );
       }
       // A uniform white backing has no contrast for the refraction shader.
-      if (light && flat && !_only && !prominent) {
+      if (!prominent && (fixedGlass || (light && flat && !_only))) {
         return Opacity(
           opacity: enabled ? 1 : .45,
           child: DecoratedBox(
