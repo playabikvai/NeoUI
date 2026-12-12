@@ -77,6 +77,14 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.byType(NeoGlassButtonGroup), findsOneWidget);
+      final prominent = find.text('Continue with Google');
+      expect(prominent, findsOneWidget);
+      final sample = find.ancestor(
+        of: prominent,
+        matching: find.byType(NeoButton),
+      );
+      final box = tester.getSize(sample);
+      expect(box.width / box.height, closeTo(6.65, .05));
       final heart = find.ancestor(
         of: find.byIcon(Icons.favorite_border),
         matching: find.byType(NeoButton),

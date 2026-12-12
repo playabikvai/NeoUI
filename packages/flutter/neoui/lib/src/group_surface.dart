@@ -22,34 +22,27 @@ class GroupSurface extends CustomPainter {
         );
       }
     } else {
-      final waist = h * (1 - .95 * Curves.easeOut.transform(blend));
+      final waist = h * (1 - .78 * blend);
       void edge(double start, double sign) {
         double x(double d) => start + sign * d;
         double y(double d) => h + sign * (d - h);
         for (var i = 1; i < count; i++) {
           final m = i * (w + gap) - gap / 2;
           final r = h + gap / 2;
-          // At detachment each shoulder tends to a quarter circle, leaving
-          // only a hairline bridge instead of abruptly cutting two wedges.
-          final d = gap / 2 * (1 - blend);
-          final shoulder = waist * (1 - .18 * blend);
-          final tangent = .5523 * h;
           outline
             ..lineTo(x(m - r), y(0))
             ..cubicTo(
-              x(m - r + tangent),
+              x(m - r * .44),
               y(0),
-              x(m - d - h * .2 * blend),
-              y(shoulder * (.45 + .55 * blend)),
-              x(m - d),
-              y(shoulder),
+              x(m - r * .36),
+              y(waist),
+              x(m),
+              y(waist),
             )
-            ..quadraticBezierTo(x(m - d * .65), y(waist), x(m), y(waist))
-            ..quadraticBezierTo(x(m + d * .65), y(waist), x(m + d), y(shoulder))
             ..cubicTo(
-              x(m + d + h * .2 * blend),
-              y(shoulder * (.45 + .55 * blend)),
-              x(m + r - tangent),
+              x(m + r * .36),
+              y(waist),
+              x(m + r * .44),
               y(0),
               x(m + r),
               y(0),
@@ -69,14 +62,13 @@ class GroupSurface extends CustomPainter {
       outline.close();
     }
     final rect = Offset.zero & size;
-    canvas.drawShadow(outline, const Color(0x55071424), 3, true);
     canvas.drawPath(
       outline,
       Paint()
         ..shader = const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0x96ffffff), Color(0x82ffffff), Color(0x78ffffff)],
+          colors: [Color(0xbaffffff), Color(0x99ffffff), Color(0xacffffff)],
         ).createShader(rect),
     );
     canvas.drawPath(
@@ -84,11 +76,7 @@ class GroupSurface extends CustomPainter {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = .65
-        ..shader = const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xc0ffffff), Color(0x26ffffff), Color(0x85ffffff)],
-        ).createShader(rect),
+        ..color = const Color(0x86ffffff),
     );
   }
 

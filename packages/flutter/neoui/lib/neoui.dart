@@ -109,11 +109,16 @@ class NeoButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.icon,
+    this.leading,
     this.style = NeoButtonStyle.glass,
     this.size = NeoButtonSize.regular,
     this.tint,
     this.foregroundColor,
-  }) : _only = false;
+  }) : assert(
+         leading == null ||
+             (style == NeoButtonStyle.prominentGlass && icon == null),
+       ),
+       _only = false;
   const NeoButton.icon({
     super.key,
     required IconData this.icon,
@@ -123,10 +128,12 @@ class NeoButton extends StatelessWidget {
     this.size = NeoButtonSize.regular,
     this.tint,
     this.foregroundColor,
-  }) : _only = true;
+  }) : leading = null,
+       _only = true;
 
   final String label;
   final IconData? icon;
+  final Widget? leading;
   final bool _only;
   final VoidCallback? onPressed;
   final NeoButtonStyle style;
@@ -138,6 +145,7 @@ class NeoButton extends StatelessWidget {
     return ButtonMotion(
       label: label,
       activate: onPressed,
+      plain: style == NeoButtonStyle.plain,
       buoyant: style == NeoButtonStyle.clearGlass,
       child: _surface(context),
     );
@@ -163,7 +171,7 @@ class NeoButton extends StatelessWidget {
     final native =
         defaultTargetPlatform == TargetPlatform.iOS ||
         defaultTargetPlatform == TargetPlatform.macOS;
-    if (native) {
+    if (native && leading == null) {
       final config = cn.CNButtonConfig(
         style: cn.CNButtonStyle.values.byName(style.name),
         shrinkWrap: true,
@@ -192,8 +200,11 @@ class NeoButton extends StatelessWidget {
     final prominent = style == NeoButtonStyle.prominentGlass;
     final flat =
         context.dependOnInheritedWidgetOfExactType<NeoButtonSurface>() != null;
-    if (_glass(context) &&
-        (clear || flat && (prominent || style == NeoButtonStyle.glass))) {
+    final wideProminent = prominent && leading != null;
+    final light = Theme.of(context).brightness == Brightness.light;
+    if (wideProminent ||
+        _glass(context) &&
+            (clear || flat && (prominent || style == NeoButtonStyle.glass))) {
       final fg =
           foregroundColor ??
           (prominent
@@ -201,13 +212,21 @@ class NeoButton extends StatelessWidget {
               : tint ?? Theme.of(context).colorScheme.onSurface);
       final content = Container(
         height: height,
-        width: _only ? height : null,
+        width: wideProminent
+            ? height * 6.65
+            : _only
+            ? height
+            : null,
         padding: EdgeInsets.symmetric(horizontal: _only ? 0 : height * .4),
         alignment: _only ? Alignment.center : null,
         child: Row(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
+            if (leading != null) ...[
+              SizedBox.square(dimension: height * .4, child: leading),
+              SizedBox(width: height * .22),
+            ],
             if (icon != null) Icon(icon, color: fg, size: height * .51),
             if (icon != null && !_only) const SizedBox(width: 7),
             if (!_only)
@@ -216,15 +235,49 @@ class NeoButton extends StatelessWidget {
                   label,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: height * .4,
+                    fontSize: height * (wideProminent ? .33 : .4),
                     color: fg,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: wideProminent
+                        ? FontWeight.w400
+                        : FontWeight.w600,
                   ),
                 ),
               ),
           ],
         ),
       );
+      if (wideProminent) {
+        return Opacity(
+          opacity: enabled ? 1 : .45,
+          child: DecoratedBox(
+            decoration: ShapeDecoration(
+              shape: const StadiumBorder(
+                side: BorderSide(color: Color(0x35002555), width: .55),
+              ),
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                stops: const [0, .04, .22, .92, 1],
+                colors: [
+                  Color.lerp(accent, Colors.white, .33)!,
+                  accent,
+                  accent,
+                  accent,
+                  Color.lerp(accent, Colors.white, .25)!,
+                ],
+              ),
+              shadows: const [
+                BoxShadow(
+                  color: Color(0x331283fa),
+                  blurRadius: 7,
+                  offset: Offset(0, 2),
+                ),
+              ],
+            ),
+            child: content,
+          ),
+        );
+      }
       if (prominent && flat) {
         return DecoratedBox(
           decoration: ShapeDecoration(
@@ -243,6 +296,49 @@ class NeoButton extends StatelessWidget {
             ],
           ),
           child: Opacity(opacity: enabled ? 1 : .45, child: content),
+        );
+      }
+      // A uniform white backing has no contrast for the refraction shader.
+      if (light && flat && !_only && !prominent) {
+        return Opacity(
+          opacity: enabled ? 1 : .45,
+          child: DecoratedBox(
+            decoration: ShapeDecoration(
+              shape: StadiumBorder(
+                side: BorderSide(
+                  color: clear
+                      ? const Color(0x40868d9a)
+                      : const Color(0xc0ffffff),
+                  width: .8,
+                ),
+              ),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: clear
+                    ? const [
+                        Color(0xffffffff),
+                        Color(0xfff7f9fc),
+                        Color(0xffffffff),
+                      ]
+                    : const [
+                        Color(0xfff5f6fa),
+                        Color(0xffe2e6ed),
+                        Color(0xffeff1f6),
+                      ],
+              ),
+              shadows: [
+                BoxShadow(
+                  color: clear
+                      ? const Color(0x190c2440)
+                      : const Color(0x260d203b),
+                  blurRadius: clear ? 5 : 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: content,
+          ),
         );
       }
       // Keep glass local to the capsule. The outer controller owns all motion.

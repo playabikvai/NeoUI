@@ -13,9 +13,10 @@ class ButtonMotion extends StatefulWidget {
     required this.label,
     required this.activate,
     this.buoyant = false,
+    this.plain = false,
   });
   final Widget child;
-  final bool buoyant;
+  final bool buoyant, plain;
   final String label;
   final VoidCallback? activate;
   @override
@@ -188,7 +189,7 @@ class _ButtonMotionState extends State<ButtonMotion>
                               )
                             : BorderSide.none,
                       ),
-                      gradient: t == 0
+                      gradient: widget.plain || t == 0
                           ? null
                           : RadialGradient(
                               center: origin,
@@ -199,7 +200,9 @@ class _ButtonMotionState extends State<ButtonMotion>
                               ],
                             ),
                     ),
-                    child: child,
+                    child: widget.plain
+                        ? Opacity(opacity: 1 - .42 * t, child: child)
+                        : child,
                   ),
                 );
               },

@@ -17,7 +17,7 @@ class _ButtonsPageState extends State<ButtonsPage> {
     'Bordered prominent',
     'Filled',
     'Glass',
-    'Prominent glass',
+    'Continue with Google',
     'Clear glass',
   ];
   int size = 2;
@@ -106,7 +106,12 @@ class _PanelButtons extends StatelessWidget {
                 label: _ButtonsPageState.names[style.index],
                 style: style,
                 size: scale,
-                icon: style == NeoButtonStyle.prominentGlass ? Icons.add : null,
+                leading: style == NeoButtonStyle.prominentGlass
+                    ? const CustomPaint(painter: _GoogleMark())
+                    : null,
+                tint: style == NeoButtonStyle.prominentGlass
+                    ? const Color(0xff178afa)
+                    : null,
                 onPressed: enabled
                     ? () => onTap(_ButtonsPageState.names[style.index])
                     : null,
@@ -257,4 +262,28 @@ class _SpringGroupState extends State<_SpringGroup>
       },
     );
   }
+}
+
+// Monochrome mark for the visual button sample. This gallery never signs in.
+class _GoogleMark extends CustomPainter {
+  const _GoogleMark();
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final ink = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * .19;
+    canvas.drawArc(
+      Rect.fromCircle(center: size.center(Offset.zero), radius: w * .4),
+      -.78,
+      -5.50,
+      false,
+      ink,
+    );
+    canvas.drawLine(Offset(.51 * w, .51 * w), Offset(.99 * w, .51 * w), ink);
+  }
+
+  @override
+  bool shouldRepaint(_GoogleMark oldDelegate) => false;
 }
