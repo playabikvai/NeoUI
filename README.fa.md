@@ -30,8 +30,8 @@
 ### دکمه‌ها و کنترل‌ها
 
 <p align="center">
-  <img src="assests/gifs/buttonscontrols.gif" width="320" alt="کنترل روشنایی">
   <img src="assests/gifs/switch.gif" width="360" alt="کلید روشن و خاموش">
+  <img src="assests/gifs/buttonscontrols.gif" width="320" alt="کنترل روشنایی">
 </p>
 
 <p dir="ltr"><code>NeoButton</code> · <code>NeoButton.icon</code> · <code>NeoGlassButtonGroup</code> · <code>NeoSlider</code> · <code>NeoSliderController</code> · <code>NeoSwitch</code> · <code>NeoSwitchController</code> · <code>NeoSegmentedControl</code> · <code>NeoStepper</code> · <code>NeoColorWell</code> · <code>NeoPopUpButton</code> · <code>NeoIcon</code></p>

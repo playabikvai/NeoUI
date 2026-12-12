@@ -28,8 +28,8 @@ Names are provisional. Platform availability will be documented after testing.
 ### Buttons & controls
 
 <p align="center">
-  <img src="assests/gifs/buttonscontrols.gif" width="320" alt="Brightness controls">
   <img src="assests/gifs/switch.gif" width="360" alt="Toggle switch">
+  <img src="assests/gifs/buttonscontrols.gif" width="320" alt="Brightness controls">
 </p>
 
 <p dir="ltr"><code>NeoButton</code> · <code>NeoButton.icon</code> · <code>NeoGlassButtonGroup</code> · <code>NeoSlider</code> · <code>NeoSliderController</code> · <code>NeoSwitch</code> · <code>NeoSwitchController</code> · <code>NeoSegmentedControl</code> · <code>NeoStepper</code> · <code>NeoColorWell</code> · <code>NeoPopUpButton</code> · <code>NeoIcon</code></p>
