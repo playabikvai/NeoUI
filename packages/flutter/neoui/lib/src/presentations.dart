@@ -13,7 +13,7 @@ import 'package:adaptive_liquid_glass/src/color_picker/color_swatch_dot.dart';
 
 import 'color_panel.dart';
 
-import 'repeat_anchor.dart';
+import 'package:adaptive_liquid_glass/src/menu/glass_menu_anchor.dart';
 
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:adaptive_liquid_glass/adaptive_liquid_glass.dart' as glass;
@@ -39,11 +39,17 @@ class ColorControl extends StatelessWidget {
     var current = value;
     while (context.mounted) {
       ModalRoute<dynamic>? sheetRoute;
+      final safeBottom = MediaQuery.viewPaddingOf(context).bottom;
       final sample = await glass.showGlassSheet<bool>(
+        // Keep the package sheet spring without sampling the entire route on
+        // every frame. Only the panel content needs to change on selection.
+        contentSurface: Theme.of(context).colorScheme.surface,
         context: context,
         detents: [
           glass.GlassSheetDetent.contentHeight(
-            ColorPickerMetrics.sheetHeight -
+            ColorPickerMetrics.sheetHeight +
+                GlassColorPickerPanel.extraHeight +
+                safeBottom -
                 (supportsOpacity ? 0 : ColorPickerMetrics.opacityBlock),
           ),
         ],
@@ -62,21 +68,24 @@ class ColorControl extends StatelessWidget {
                         .copyWith(color: Theme.of(sheet).colorScheme.onSurface),
                   ),
                 ),
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 386),
-                    child: GlassColorPickerPanel(
-                      value: current,
-                      supportsOpacity: supportsOpacity,
-                      title: Text(label),
-                      mode: GlassRenderMode.shader,
-                      onChanged: (c) {
-                        current = c;
-                        if (context.mounted) onChanged?.call(c);
-                      },
-                      onClose: () => Navigator.pop(sheet),
-                      onEyedropper: () => Navigator.pop(sheet, true),
+                child: Padding(
+                  padding: EdgeInsets.only(bottom: safeBottom),
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 386),
+                      child: GlassColorPickerPanel(
+                        value: current,
+                        supportsOpacity: supportsOpacity,
+                        title: Text(label),
+                        mode: GlassRenderMode.shader,
+                        onChanged: (c) {
+                          current = c;
+                          if (context.mounted) onChanged?.call(c);
+                        },
+                        onClose: () => Navigator.pop(sheet),
+                        onEyedropper: () => Navigator.pop(sheet, true),
+                      ),
                     ),
                   ),
                 ),
@@ -184,8 +193,8 @@ class PackagePicker<T extends Object> extends StatefulWidget {
 }
 
 class _PackagePickerState<T extends Object> extends State<PackagePicker<T>> {
-  final anchor = GlobalKey<RepeatAnchorState>();
-  bool get isOpen => anchor.currentState?.isOpen ?? false;
+  final controller = glass.GlassMenuController();
+  bool get isOpen => controller.isOpen;
   LocalHistoryEntry? entry;
   void open(VoidCallback showMenu) {
     if (entry != null || isOpen) return;
@@ -196,7 +205,7 @@ class _PackagePickerState<T extends Object> extends State<PackagePicker<T>> {
       impliesAppBarDismissal: false,
       onRemove: () {
         entry = null;
-        if (mounted && isOpen) anchor.currentState?.close();
+        if (mounted && isOpen) controller.close();
       },
     );
     route.addLocalHistoryEntry(entry!);
@@ -220,8 +229,9 @@ class _PackagePickerState<T extends Object> extends State<PackagePicker<T>> {
         ? scheme.primary
         : scheme.onSurface.withValues(alpha: .4);
     return GlassMenuAnchor(
-      key: anchor,
-      mode: GlassRenderMode.shader,
+      controller: controller,
+      // Use the package menu animation with its lightweight rounded surface.
+      mode: GlassRenderMode.material,
       placement: glass.GlassMenuPlacement.corner,
       items: [
         for (final e in widget.items.entries)

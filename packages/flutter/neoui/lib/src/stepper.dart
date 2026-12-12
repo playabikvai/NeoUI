@@ -194,10 +194,10 @@ class _GlassStepperState extends State<GlassStepper> {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadiusDirectional.horizontal(
                     start: Radius.circular(
-                      direction < 0 ? GlassStepper.size.height / 2 : 0,
+                      direction < 0 ? GlassStepper.size.height / 2 : 4,
                     ),
                     end: Radius.circular(
-                      direction > 0 ? GlassStepper.size.height / 2 : 0,
+                      direction > 0 ? GlassStepper.size.height / 2 : 4,
                     ),
                   ),
                 ),

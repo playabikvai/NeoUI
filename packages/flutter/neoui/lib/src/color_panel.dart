@@ -51,6 +51,9 @@ enum _Page { grid, spectrum, sliders }
 /// from its parent. The current colour sits beside the saved colours and
 /// a "+" that saves it; [onEyedropper] adds UIKit's eyedropper.
 class GlassColorPickerPanel extends StatefulWidget {
+  static const _headerHeight = 78.0;
+  static const extraHeight = _headerHeight - ColorPickerMetrics.segmentTop + 2;
+
   /// Creates the panel.
   const GlassColorPickerPanel({
     super.key,
@@ -175,6 +178,16 @@ class _GlassColorPickerPanelState extends State<GlassColorPickerPanel> {
   Color get _color => _hsv.toColor().withValues(alpha: _alpha);
 
   Color get _opaque => _hsv.toColor();
+
+  // Alpha changes do not affect the 120 preset cells or their selection.
+  ColorSwatchGrid? _grid;
+  Widget get _presets {
+    final selected = _opaque;
+    if (_grid?.selected != selected) {
+      _grid = ColorSwatchGrid(selected: selected, onSelected: _setOpaque);
+    }
+    return RepaintBoundary(child: _grid);
+  }
 
   @override
   void initState() {
@@ -311,177 +324,185 @@ class _GlassColorPickerPanelState extends State<GlassColorPickerPanel> {
   Widget build(BuildContext context) => MediaQuery.removePadding(
     context: context,
     removeBottom: true,
-    child: SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _header(context),
-          SizedBox(
-            height: ColorPickerMetrics.pageTop - ColorPickerMetrics.segmentTop,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: ColorPickerMetrics.padding,
-              ),
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: GlassSegmentedControl<_Page>(
-                  selected: _page,
-                  capsule: true,
-                  mode: widget.mode,
-                  trackHeight: ColorPickerMetrics.segmentHeight,
-                  onChanged: (p) => setState(() => _page = p),
-                  segments: [
-                    GlassSegment(
-                      value: _Page.grid,
-                      label: Text(widget.gridLabel),
-                    ),
-                    GlassSegment(
-                      value: _Page.spectrum,
-                      label: Text(widget.spectrumLabel),
-                    ),
-                    GlassSegment(
-                      value: _Page.sliders,
-                      label: Text(widget.slidersLabel),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          // The grid sits 1 pt further out than the rest, as UIKit's.
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: ColorPickerMetrics.gridInset,
-            ),
-            // At least the measured page; a wider sheet's grid (UIKit's
-            // cell aspect) is taller, and every page takes its size.
-            child: LayoutBuilder(
-              builder: (_, bounds) {
-                final gridHeight =
-                    bounds.maxWidth /
-                    ColorPickerMetrics.gridColumns *
-                    ColorPickerMetrics.gridRows /
-                    ColorPickerMetrics.gridCellAspect;
-                return ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: math.max(
-                      gridHeight,
-                      ColorPickerMetrics.pageHeight,
-                    ),
-                  ),
-                  child: AnimatedSwitcher(
-                    duration: _motion,
-                    layoutBuilder: (current, old) => Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        for (final child in old) IgnorePointer(child: child),
-                        ?current,
-                      ],
-                    ),
-                    child: KeyedSubtree(
-                      key: ValueKey(_page),
-                      child: switch (_page) {
-                        _Page.grid => ColorSwatchGrid(
-                          selected: _opaque,
-                          onSelected: _setOpaque,
-                        ),
-                        _Page.spectrum => _inset(_spectrum()),
-                        _Page.sliders => _inset(_sliders(context)),
-                      },
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-          Padding(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _header(context),
+        SizedBox(
+          height: ColorPickerMetrics.pageTop - ColorPickerMetrics.segmentTop,
+          child: Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: ColorPickerMetrics.padding,
             ),
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: GlassSegmentedControl<_Page>(
+                selected: _page,
+                capsule: true,
+                mode: widget.mode,
+                trackHeight: ColorPickerMetrics.segmentHeight,
+                onChanged: (p) => setState(() => _page = p),
+                segments: [
+                  GlassSegment(
+                    value: _Page.grid,
+                    label: Text(widget.gridLabel),
+                  ),
+                  GlassSegment(
+                    value: _Page.spectrum,
+                    label: Text(widget.spectrumLabel),
+                  ),
+                  GlassSegment(
+                    value: _Page.sliders,
+                    label: Text(widget.slidersLabel),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        Flexible(
+          child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (widget.supportsOpacity) ...[
-                  const SizedBox(height: ColorPickerMetrics.opacityGap),
-                  _caption(context, widget.opacityLabel),
-                  _sliderRow(
-                    _animatedChannel(
-                      (shown) => ColorChannelSlider(
-                        value: shown.a,
-                        checkerboard: true,
-                        colors: [
-                          shown.withValues(alpha: 0),
-                          shown.withValues(alpha: 1),
-                        ],
-                        thumbColor: shown,
-                        semanticLabel: widget.opacityLabel,
-                        onChanged: (a) => _set(alpha: a),
-                      ),
-                    ),
-                    ColorValueField(
-                      text: '${(_alpha * 100).round()}%',
-                      width: ColorPickerMetrics.fieldWidth,
-                      semanticLabel: widget.opacityLabel,
-                      inputFormatters: [
-                        FilteringTextInputFormatter.allow(RegExp('[0-9%]')),
-                        LengthLimitingTextInputFormatter(4),
-                      ],
-                      onChanged: (t) {
-                        final v = int.tryParse(t.replaceAll('%', ''));
-                        if (v != null) _set(alpha: v.clamp(0, 100) / 100);
-                      },
-                    ),
+                // The grid sits 1 pt further out than the rest, as UIKit's.
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: ColorPickerMetrics.gridInset,
                   ),
-                ],
-                const SizedBox(height: ColorPickerMetrics.separatorGap),
-                Container(
-                  height: 1 / 3,
-                  color: CupertinoDynamicColor.resolve(
-                    GlassColors.colorPickerSeparator,
-                    context,
-                  ),
-                ),
-                const SizedBox(height: ColorPickerMetrics.swatchGap),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    ExcludeSemantics(
-                      child: ClipRRect(
-                        key: const ValueKey('current-colour'),
-                        borderRadius: BorderRadius.circular(
-                          ColorPickerMetrics.swatchRadius,
-                        ),
-                        child: CustomPaint(
-                          painter: const CheckerboardPainter(),
-                          child: SizedBox.square(
-                            dimension: ColorPickerMetrics.swatch,
-                            child: AnimatedContainer(
-                              duration: _motion,
-                              color: _color,
-                            ),
+                  // At least the measured page; a wider sheet's grid (UIKit's
+                  // cell aspect) is taller, and every page takes its size.
+                  child: LayoutBuilder(
+                    builder: (_, bounds) {
+                      final gridHeight =
+                          bounds.maxWidth /
+                          ColorPickerMetrics.gridColumns *
+                          ColorPickerMetrics.gridRows /
+                          ColorPickerMetrics.gridCellAspect;
+                      return ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minHeight: math.max(
+                            gridHeight,
+                            ColorPickerMetrics.pageHeight,
                           ),
                         ),
-                      ),
-                    ),
-                    const SizedBox(width: ColorPickerMetrics.savedStart),
-                    Expanded(
-                      child: _saved != null
-                          ? _savedRow(_saved!)
-                          : ValueListenableBuilder<List<Color>>(
-                              valueListenable: SavedColors.shared,
-                              builder: (context, saved, _) => _savedRow(saved),
-                            ),
-                    ),
-                  ],
+                        child: AnimatedSwitcher(
+                          duration: _motion,
+                          layoutBuilder: (current, old) => Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              for (final child in old)
+                                IgnorePointer(child: child),
+                              ?current,
+                            ],
+                          ),
+                          child: KeyedSubtree(
+                            key: ValueKey(_page),
+                            child: switch (_page) {
+                              _Page.grid => _presets,
+                              _Page.spectrum => _inset(_spectrum()),
+                              _Page.sliders => _inset(_sliders(context)),
+                            },
+                          ),
+                        ),
+                      );
+                    },
+                  ),
                 ),
-                const SizedBox(height: ColorPickerMetrics.bottomPadding),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: ColorPickerMetrics.padding,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (widget.supportsOpacity) ...[
+                        const SizedBox(height: ColorPickerMetrics.opacityGap),
+                        _caption(context, widget.opacityLabel),
+                        _sliderRow(
+                          _animatedChannel(
+                            (shown) => ColorChannelSlider(
+                              value: shown.a,
+                              checkerboard: true,
+                              colors: [
+                                shown.withValues(alpha: 0),
+                                shown.withValues(alpha: 1),
+                              ],
+                              thumbColor: shown,
+                              semanticLabel: widget.opacityLabel,
+                              onChanged: (a) => _set(alpha: a),
+                            ),
+                          ),
+                          ColorValueField(
+                            text: '${(_alpha * 100).round()}%',
+                            width: ColorPickerMetrics.fieldWidth,
+                            semanticLabel: widget.opacityLabel,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.allow(
+                                RegExp('[0-9%]'),
+                              ),
+                              LengthLimitingTextInputFormatter(4),
+                            ],
+                            onChanged: (t) {
+                              final v = int.tryParse(t.replaceAll('%', ''));
+                              if (v != null) _set(alpha: v.clamp(0, 100) / 100);
+                            },
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: ColorPickerMetrics.separatorGap),
+                      Container(
+                        height: 1 / 3,
+                        color: CupertinoDynamicColor.resolve(
+                          GlassColors.colorPickerSeparator,
+                          context,
+                        ),
+                      ),
+                      const SizedBox(height: ColorPickerMetrics.swatchGap),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ExcludeSemantics(
+                            child: ClipRRect(
+                              key: const ValueKey('current-colour'),
+                              borderRadius: BorderRadius.circular(
+                                ColorPickerMetrics.swatchRadius,
+                              ),
+                              child: CustomPaint(
+                                painter: const CheckerboardPainter(),
+                                child: SizedBox.square(
+                                  dimension: ColorPickerMetrics.swatch,
+                                  child: AnimatedContainer(
+                                    duration: _motion,
+                                    color: _color,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: ColorPickerMetrics.savedStart),
+                          Expanded(
+                            child: _saved != null
+                                ? _savedRow(_saved!)
+                                : ValueListenableBuilder<List<Color>>(
+                                    valueListenable: SavedColors.shared,
+                                    builder: (context, saved, _) =>
+                                        _savedRow(saved),
+                                  ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: ColorPickerMetrics.bottomPadding),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     ),
   );
 
@@ -513,31 +534,34 @@ class _GlassColorPickerPanelState extends State<GlassColorPickerPanel> {
         ),
       ),
     );
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(15, 14, 15, 22),
-      child: Row(
-        children: [
-          if (widget.onClose != null)
-            action(CupertinoIcons.xmark, widget.closeLabel, widget.onClose),
-          Expanded(
-            child: Center(
-              child: DefaultTextStyle.merge(
-                style: TextStyle(
-                  color: ink,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
+    return SizedBox(
+      height: GlassColorPickerPanel._headerHeight,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(15, 14, 15, 22),
+        child: Row(
+          children: [
+            if (widget.onClose != null)
+              action(CupertinoIcons.xmark, widget.closeLabel, widget.onClose),
+            Expanded(
+              child: Center(
+                child: DefaultTextStyle.merge(
+                  style: TextStyle(
+                    color: ink,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  child: widget.title ?? const SizedBox.shrink(),
                 ),
-                child: widget.title ?? const SizedBox.shrink(),
               ),
             ),
-          ),
-          if (widget.onEyedropper != null)
-            action(
-              CupertinoIcons.eyedropper,
-              widget.eyedropperLabel,
-              widget.onEyedropper,
-            ),
-        ],
+            if (widget.onEyedropper != null)
+              action(
+                CupertinoIcons.eyedropper,
+                widget.eyedropperLabel,
+                widget.onEyedropper,
+              ),
+          ],
+        ),
       ),
     );
   }

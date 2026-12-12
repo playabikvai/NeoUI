@@ -56,6 +56,9 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(tester.widget<NeoSlider>(slider).value, 15 * i);
+      final thumb = find.byKey(const ValueKey('slider-thumb-surface'));
+      if (i == 0) expect(tester.getTopLeft(thumb).dx, closeTo(rect.left, .1));
+      if (i == 4) expect(tester.getTopRight(thumb).dx, closeTo(rect.right, .1));
       for (var j = 0; j < 5; j++) {
         expect(
           tester
@@ -101,6 +104,19 @@ void main() {
     await tester.tap(find.text('Event color'));
     await tester.pumpAndSettle();
     expect(find.text('Spectrum'), findsWidgets);
+    final title = find.text('Event color').last;
+    final top = tester.getTopLeft(title);
+    final swatch = find.byKey(const ValueKey('current-colour'));
+    await tester.ensureVisible(swatch);
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(title), top);
+    expect(
+      tester.getBottomLeft(swatch).dy,
+      lessThanOrEqualTo(
+        tester.view.physicalSize.height / tester.view.devicePixelRatio,
+      ),
+    );
+
     final strip = find.ancestor(
       of: find.text('Grid').first,
       matching: find.byWidgetPredicate((w) => w is GlassSegmentedControl),

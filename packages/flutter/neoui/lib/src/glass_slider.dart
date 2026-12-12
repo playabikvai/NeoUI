@@ -495,6 +495,23 @@ class _GlassSliderState extends State<GlassSlider>
                                     (_geometry.rtl ? -1 : 1) *
                                     _geometry.centre(_shown),
                                 slider: true,
+                                // Compensate for the rest-scale inset without
+                                // changing lens dimensions or track geometry.
+                                frame: widget.divisions == null || _vertical
+                                    ? null
+                                    : (lens, offset, sx, sy) {
+                                        final inset =
+                                            ControlMetrics.sliderThumbWidth /
+                                            2 *
+                                            (1 - sx).clamp(0.0, 1.0);
+                                        final edge =
+                                            (_shown * 2 - 1) *
+                                            (_geometry.rtl ? -1 : 1);
+                                        return Transform.translate(
+                                          offset: Offset(edge * inset, 0),
+                                          child: lens,
+                                        );
+                                      },
                                 track: (
                                   active: active,
                                   inactive: inactive,
@@ -503,6 +520,7 @@ class _GlassSliderState extends State<GlassSlider>
                                   after: _length - _geometry.centre(_shown),
                                 ),
                                 child: const DecoratedBox(
+                                  key: ValueKey('slider-thumb-surface'),
                                   decoration: ShapeDecoration(
                                     shape: StadiumBorder(),
                                     color: GlassColors.thumb,
