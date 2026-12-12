@@ -1,6 +1,7 @@
-<p align="center"><img src="images/NeoUI-Banner.webp" width="180" alt="NeoUI project icon"></p>
+<p align="center"><strong>In the Name of God</strong></p>
+
+<p align="center"><img src="images/NeoUI-Banner.webp" width="460" alt="NeoUI project banner"></p>
 <h1 align="center">NeoUI</h1>
-<h1 align="center">In The Name Of God</h1>
 <p align="center"><strong>Adaptive glass and accessible controls for mobile, web and desktop</strong></p>
 <p align="center">English · <a href="README.fa.md" lang="fa">فارسی</a> · <a href="LICENSE">MIT</a></p>
 
@@ -18,37 +19,37 @@ Names are provisional. Platform availability will be documented after testing.
 
 ### Navigation & layout
 
-<!-- ![Navigation & layout](images/navigation.gif) -->
+<!-- ![Navigation & layout](assets/gifs/navigation.gif) -->
 
 <p dir="ltr"><code>NeoTabBar</code> · <code>NeoTabBarNative</code> · <code>NeoSidebar</code> · <code>NeoTabRail</code> · <code>NeoTabScaffold</code> · <code>NeoToolbar</code> · <code>NeoPageControl</code></p>
 
 ### Buttons & controls
 
-<!-- ![Buttons & controls](images/controls.gif) -->
+<!-- ![Buttons & controls](assets/gifs/controls.gif) -->
 
 <p dir="ltr"><code>NeoButton</code> · <code>NeoButton.icon</code> · <code>NeoGlassButtonGroup</code> · <code>NeoSlider</code> · <code>NeoSliderController</code> · <code>NeoSwitch</code> · <code>NeoSwitchController</code> · <code>NeoSegmentedControl</code> · <code>NeoStepper</code> · <code>NeoColorWell</code> · <code>NeoPopUpButton</code> · <code>NeoIcon</code></p>
 
 ### Menus & interactions
 
-<!-- ![Menus & interactions](images/menus.gif) -->
+<!-- ![Menus & interactions](assets/gifs/menus.gif) -->
 
 <p dir="ltr"><code>NeoPopupMenuButton</code> · <code>NeoPopupMenuButton.icon</code> · <code>NeoActionSheet</code> · <code>NeoAlert</code> · <code>NeoContextMenu</code> · <code>NeoPopover</code> · <code>NeoToast</code></p>
 
 ### Glass & presentation
 
-<!-- ![Glass & presentation](images/glass.gif) -->
+<!-- ![Glass & presentation](assets/gifs/glass.gif) -->
 
 <p dir="ltr"><code>NeoLiquidGlassContainer</code> · <code>NeoGlassCard</code> · <code>NeoFloatingIsland</code> · <code>NeoBottomSheet</code> · <code>NeoNativeSheet</code></p>
 
 ### Search & indicators
 
-<!-- ![Search & indicators](images/search.gif) -->
+<!-- ![Search & indicators](assets/gifs/search.gif) -->
 
 <p dir="ltr"><code>NeoSearchBar</code> · <code>NeoSearchBarController</code> · <code>NeoProgressIndicator</code> · <code>NeoGauge</code> · <code>NeoDatePicker</code> · <code>NeoScrollEdgeEffect</code></p>
 
 ### System integration & accessibility
 
-<!-- ![System integration & accessibility](images/accessibility.gif) -->
+<!-- ![System integration & accessibility](assets/gifs/accessibility.gif) -->
 
 <p dir="ltr"><code>NeoTabBarRouteObserver</code> · <code>NeoAccessibility</code></p>
 

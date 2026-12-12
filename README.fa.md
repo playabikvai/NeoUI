@@ -1,4 +1,6 @@
-<p align="center"><img src="images/NeoUI.png" width="180" alt="نشان پروژهٔ NeoUI"></p>
+<p align="center"><strong>به نام خدا</strong></p>
+
+<p align="center"><img src="images/NeoUI-Banner.webp" width="460" alt="بنر پروژهٔ NeoUI"></p>
 <h1 align="center">NeoUI</h1>
 <p align="center" dir="rtl"><strong>جلوه‌های شیشه‌ای سازگار با دستگاه و کنترل‌های دسترس‌پذیر برای موبایل، وب و دسکتاپ</strong></p>
 <p align="center"><a href="README.md">English</a> · فارسی · <a href="LICENSE">MIT</a></p>
@@ -19,37 +21,37 @@
 
 ### ناوبری و چیدمان
 
-<!-- ![ناوبری و چیدمان](images/navigation.gif) -->
+<!-- ![ناوبری و چیدمان](assets/gifs/navigation.gif) -->
 
 <p dir="ltr"><code>NeoTabBar</code> · <code>NeoTabBarNative</code> · <code>NeoSidebar</code> · <code>NeoTabRail</code> · <code>NeoTabScaffold</code> · <code>NeoToolbar</code> · <code>NeoPageControl</code></p>
 
 ### دکمه‌ها و کنترل‌ها
 
-<!-- ![دکمه‌ها و کنترل‌ها](images/controls.gif) -->
+<!-- ![دکمه‌ها و کنترل‌ها](assets/gifs/controls.gif) -->
 
 <p dir="ltr"><code>NeoButton</code> · <code>NeoButton.icon</code> · <code>NeoGlassButtonGroup</code> · <code>NeoSlider</code> · <code>NeoSliderController</code> · <code>NeoSwitch</code> · <code>NeoSwitchController</code> · <code>NeoSegmentedControl</code> · <code>NeoStepper</code> · <code>NeoColorWell</code> · <code>NeoPopUpButton</code> · <code>NeoIcon</code></p>
 
 ### منوها و تعامل‌ها
 
-<!-- ![منوها و تعامل‌ها](images/menus.gif) -->
+<!-- ![منوها و تعامل‌ها](assets/gifs/menus.gif) -->
 
 <p dir="ltr"><code>NeoPopupMenuButton</code> · <code>NeoPopupMenuButton.icon</code> · <code>NeoActionSheet</code> · <code>NeoAlert</code> · <code>NeoContextMenu</code> · <code>NeoPopover</code> · <code>NeoToast</code></p>
 
 ### سطوح شیشه‌ای و پنل‌ها
 
-<!-- ![سطوح شیشه‌ای و پنل‌ها](images/glass.gif) -->
+<!-- ![سطوح شیشه‌ای و پنل‌ها](assets/gifs/glass.gif) -->
 
 <p dir="ltr"><code>NeoLiquidGlassContainer</code> · <code>NeoGlassCard</code> · <code>NeoFloatingIsland</code> · <code>NeoBottomSheet</code> · <code>NeoNativeSheet</code></p>
 
 ### جست‌وجو و نشانگرها
 
-<!-- ![جست‌وجو و نشانگرها](images/search.gif) -->
+<!-- ![جست‌وجو و نشانگرها](assets/gifs/search.gif) -->
 
 <p dir="ltr"><code>NeoSearchBar</code> · <code>NeoSearchBarController</code> · <code>NeoProgressIndicator</code> · <code>NeoGauge</code> · <code>NeoDatePicker</code> · <code>NeoScrollEdgeEffect</code></p>
 
 ### یکپارچگی با سیستم و دسترس‌پذیری
 
-<!-- ![یکپارچگی با سیستم و دسترس‌پذیری](images/accessibility.gif) -->
+<!-- ![یکپارچگی با سیستم و دسترس‌پذیری](assets/gifs/accessibility.gif) -->
 
 <p dir="ltr"><code>NeoTabBarRouteObserver</code> · <code>NeoAccessibility</code></p>
 
