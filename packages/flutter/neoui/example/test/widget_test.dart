@@ -21,6 +21,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Guests · 3'), findsOneWidget);
     await tester.tap(find.text('Never'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    final openingRow = tester.getSize(find.text('Weekly').last);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.text('Weekly').last), openingRow);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Weekly'), findsNothing);
+    await tester.tap(find.text('Never'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Weekly').last);
     await tester.pumpAndSettle();
@@ -28,6 +37,12 @@ void main() {
     await tester.tap(find.text('Event color'));
     await tester.pumpAndSettle();
     expect(find.text('Spectrum'), findsWidgets);
+    expect(find.text('100%'), findsOneWidget);
+    await tester.tap(find.text('Sliders').last);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Hex Color'), findsWidgets);
+    await tester.tap(find.text('Spectrum').last);
+    await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     await tester.tap(find.byType(NeoSwitch));

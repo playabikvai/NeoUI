@@ -5,7 +5,12 @@ import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/physics.dart' show SpringSimulation;
-import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show
+        CupertinoIcons,
+        CupertinoTheme,
+        CupertinoThemeData,
+        CupertinoTextThemeData;
 import 'package:material_ui/material_ui.dart';
 import 'package:adaptive_liquid_glass/src/menu/menu_metrics.dart';
 import 'package:adaptive_liquid_glass/src/color_picker/color_swatch_dot.dart';
@@ -55,23 +60,52 @@ class ColorControl extends StatelessWidget {
                 child: Container(
                   constraints: const BoxConstraints(maxWidth: 440),
                   decoration: BoxDecoration(
-                    color: Theme.of(sheet).colorScheme.surface,
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: Theme.of(sheet).brightness == Brightness.dark
+                          ? const [Color(0xfa303033), Color(0xfc222225)]
+                          : const [Color(0xfafafafd), Color(0xfcf0f0f5)],
+                    ),
+                    border: Border.all(
+                      color: const Color(0x40ffffff),
+                      width: .7,
+                    ),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x24000000),
+                        blurRadius: 18,
+                        offset: Offset(0, 6),
+                      ),
+                    ],
                     borderRadius: BorderRadius.circular(32),
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: Material(
                     type: MaterialType.transparency,
-                    child: GlassColorPickerPanel(
-                      value: current,
-                      supportsOpacity: supportsOpacity,
-                      title: Text(label),
-                      mode: GlassRenderMode.material,
-                      onChanged: (c) {
-                        current = c;
-                        if (context.mounted) onChanged?.call(c);
-                      },
-                      onClose: () => Navigator.pop(sheet),
-                      onEyedropper: () => Navigator.pop(sheet, true),
+                    child: CupertinoTheme(
+                      data: CupertinoThemeData(
+                        brightness: Theme.of(sheet).brightness,
+                        textTheme: CupertinoTextThemeData(
+                          textStyle: Theme.of(sheet).textTheme.bodyLarge!
+                              .copyWith(
+                                fontFamily: 'Roboto',
+                                color: Theme.of(sheet).colorScheme.onSurface,
+                              ),
+                        ),
+                      ),
+                      child: GlassColorPickerPanel(
+                        value: current,
+                        supportsOpacity: supportsOpacity,
+                        title: Text(label),
+                        mode: GlassRenderMode.shader,
+                        onChanged: (c) {
+                          current = c;
+                          if (context.mounted) onChanged?.call(c);
+                        },
+                        onClose: () => Navigator.pop(sheet),
+                        onEyedropper: () => Navigator.pop(sheet, true),
+                      ),
                     ),
                   ),
                 ),
@@ -81,12 +115,13 @@ class ColorControl extends StatelessWidget {
         ),
         transitionsBuilder: (_, a, _, child) {
           final p = _progress(a.value);
+          final squash = math.sin(math.pi * p);
           return FractionalTranslation(
-            translation: Offset(0, .9 * (1 - p)),
+            translation: Offset(0, 1 - p),
             child: Transform.scale(
               alignment: Alignment.bottomCenter,
-              scaleX: .91 + .09 * p,
-              scaleY: .77 + .23 * p,
+              scaleX: .88 + .12 * p + .035 * squash,
+              scaleY: .78 + .22 * p - .04 * squash,
               child: child,
             ),
           );
@@ -109,8 +144,7 @@ class ColorControl extends StatelessWidget {
     button: true,
     enabled: onChanged != null,
     value: value.toARGB32().toRadixString(16).padLeft(8, '0'),
-    child: GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    child: _WellPress(
       onTap: onChanged == null ? null : () => _show(context),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -124,6 +158,47 @@ class ColorControl extends StatelessWidget {
         ),
       ),
     ),
+  );
+}
+
+class _WellPress extends StatefulWidget {
+  const _WellPress({required this.onTap, required this.child});
+  final VoidCallback? onTap;
+  final Widget child;
+  @override
+  State<_WellPress> createState() => _WellPressState();
+}
+
+class _WellPressState extends State<_WellPress>
+    with SingleTickerProviderStateMixin {
+  late final press = AnimationController.unbounded(vsync: this, value: 1);
+  void animate(double target) {
+    if (widget.onTap == null || MediaQuery.disableAnimationsOf(context)) return;
+    press.animateWith(
+      SpringSimulation(
+        MenuMetrics.open,
+        press.value,
+        target,
+        press.velocity,
+        snapToEnd: true,
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    press.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onTap: widget.onTap,
+    onTapDown: (_) => animate(.97),
+    onTapCancel: () => animate(1),
+    onTapUp: (_) => animate(1),
+    child: ScaleTransition(scale: press, child: widget.child),
   );
 }
 
@@ -232,17 +307,25 @@ class _AnchorMenuState<T extends Object> extends State<AnchorMenu<T>> {
           ),
         );
         final t = a.value;
-        final p = _progress(t);
+        final p = _progress(const Interval(.07, 1).transform(t));
+        final bulge = math.sin(p * math.pi);
+        final rise = math.sin(math.pi * t);
         final alpha = const Interval(
-          .13,
-          .68,
+          .17,
+          .64,
           curve: Curves.easeOut,
         ).transform(t);
-        final rect = Rect.lerp(
-          Rect.fromCircle(center: origin, radius: 18),
-          Rect.fromLTWH(x, y.toDouble(), w, h),
-          p,
-        )!;
+        final target = Rect.fromLTWH(x, y.toDouble(), w, h);
+        final centre = Offset.lerp(origin, target.center, p)!;
+        final rect = Rect.fromCenter(
+          center: centre,
+          width: 36 + (w - 36) * p - 10 * bulge,
+          height: 36 + (h - 36) * p + 8 * bulge,
+        );
+        final radius = math.min(
+          rect.shortestSide / 2,
+          18 + (MenuMetrics.cornerRadius - 18) * p + 23 * rise,
+        );
         final scheme = Theme.of(sheet).colorScheme;
         return Stack(
           children: [
@@ -250,8 +333,23 @@ class _AnchorMenuState<T extends Object> extends State<AnchorMenu<T>> {
               rect: rect,
               child: Container(
                 decoration: BoxDecoration(
-                  color: scheme.surface.withValues(alpha: .98),
-                  borderRadius: BorderRadius.circular(18 + 14 * p),
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Color.lerp(
+                        scheme.surface,
+                        scheme.onSurface,
+                        .045,
+                      )!.withValues(alpha: .88),
+                      scheme.surface.withValues(alpha: .92),
+                    ],
+                  ),
+                  border: Border.all(
+                    width: .65,
+                    color: const Color(0x38ffffff),
+                  ),
+                  borderRadius: BorderRadius.circular(radius),
                   boxShadow: const [
                     BoxShadow(
                       color: Color(0x24000000),
@@ -264,28 +362,46 @@ class _AnchorMenuState<T extends Object> extends State<AnchorMenu<T>> {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    if (t < .2)
+                    Positioned.fill(
+                      child: BackdropFilter(
+                        filter: ImageFilter.blur(sigmaX: 7, sigmaY: 7),
+                        child: const SizedBox.expand(),
+                      ),
+                    ),
+                    if (t < .12)
                       Opacity(
-                        opacity: 1 - t * 5,
+                        opacity: 1 - t / .12,
                         child: const Icon(CupertinoIcons.ellipsis, size: 18),
                       ),
                     if (alpha > 0)
                       IgnorePointer(
                         ignoring: alpha < .8,
-                        child: FittedBox(
-                          fit: BoxFit.fill,
-                          child: SizedBox(
-                            width: w,
-                            height: h,
-                            child: Opacity(
-                              opacity: alpha,
-                              child: ImageFiltered(
-                                enabled: alpha < 1,
-                                imageFilter: ImageFilter.blur(
-                                  sigmaX: 4 * (1 - alpha),
-                                  sigmaY: 4 * (1 - alpha),
+                        child: OverflowBox(
+                          minWidth: w,
+                          maxWidth: w,
+                          minHeight: h,
+                          maxHeight: h,
+                          alignment: rtl
+                              ? Alignment.topLeft
+                              : Alignment.topRight,
+                          child: Transform.scale(
+                            scale: .94 + .06 * p,
+                            alignment: rtl
+                                ? Alignment.topLeft
+                                : Alignment.topRight,
+                            child: SizedBox(
+                              width: w,
+                              height: h,
+                              child: Opacity(
+                                opacity: alpha,
+                                child: ImageFiltered(
+                                  enabled: alpha < 1,
+                                  imageFilter: ImageFilter.blur(
+                                    sigmaX: 4 * (1 - alpha),
+                                    sigmaY: 4 * (1 - alpha),
+                                  ),
+                                  child: child,
                                 ),
-                                child: child,
                               ),
                             ),
                           ),

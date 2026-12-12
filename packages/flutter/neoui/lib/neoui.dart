@@ -225,33 +225,40 @@ class NeoButton extends StatelessWidget {
           ],
         ),
       );
-      final dark = Theme.of(context).brightness == Brightness.dark;
-      final fill = prominent
-          ? accent
-          : dark
-          ? const Color(0xffa4a4af)
-          : const Color(0xff848490);
+      if (prominent && flat) {
+        return DecoratedBox(
+          decoration: ShapeDecoration(
+            shape: const StadiumBorder(),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color.lerp(accent, Colors.white, .16)!, accent],
+            ),
+            shadows: const [
+              BoxShadow(
+                color: Color(0x16000000),
+                blurRadius: 5,
+                offset: Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Opacity(opacity: enabled ? 1 : .45, child: content),
+        );
+      }
+      // Keep glass local to the capsule. The outer controller owns all motion.
       return Opacity(
         opacity: enabled ? 1 : .45,
-        child: flat
-            ? DecoratedBox(
-                decoration: ShapeDecoration(
-                  shape: const StadiumBorder(),
-                  color: clear ? const Color(0x35ffffff) : null,
-                  gradient: clear
-                      ? null
-                      : LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            fill.withValues(alpha: prominent ? .86 : .22),
-                            fill.withValues(alpha: prominent ? 1 : .12),
-                          ],
-                        ),
-                ),
-                child: content,
-              )
-            : glass.LiquidGlass(glass: glass.Glass.clear, child: content),
+        child: RepaintBoundary(
+          child: glass.LiquidGlass(
+            adaptiveForeground: false,
+            glass: clear
+                ? glass.Glass.clear
+                : prominent
+                ? glass.Glass.regular.tint(accent)
+                : glass.Glass.regular,
+            child: content,
+          ),
+        ),
       );
     }
     final kind = switch (style) {

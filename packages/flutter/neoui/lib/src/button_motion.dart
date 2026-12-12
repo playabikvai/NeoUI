@@ -3,8 +3,6 @@ import 'package:adaptive_liquid_glass/src/interaction/glass_press_controller.dar
 // ignore: implementation_imports
 import 'package:adaptive_liquid_glass/src/core/glass_constants.dart';
 
-import 'dart:math' as math;
-
 import 'package:flutter/widgets.dart';
 
 /// Owns press feedback so the underlying renderer never adds a second flash.
@@ -26,9 +24,9 @@ class ButtonMotion extends StatefulWidget {
 
 class _ButtonMotionState extends State<ButtonMotion>
     with TickerProviderStateMixin {
-  late final phase = AnimationController(
+  late final press = GlassPressController(
     vsync: this,
-    duration: const Duration(milliseconds: 1150),
+    motion: GlassConstants.standard.motion,
   );
   late final light = AnimationController(
     vsync: this,
@@ -39,14 +37,15 @@ class _ButtonMotionState extends State<ButtonMotion>
   bool reduce = false;
   bool focused = false;
   Alignment origin = Alignment.center;
-  double growth = .06;
+  double strength = 0;
 
   void _status(AnimationStatus status) {
     if (status == AnimationStatus.completed &&
         light.value == 1 &&
-        pointer == null)
+        pointer == null) {
+      press.up();
       light.reverse();
-    if (status == AnimationStatus.dismissed) phase.reset();
+    }
   }
 
   void _press([Offset? hit]) {
@@ -56,11 +55,11 @@ class _ButtonMotionState extends State<ButtonMotion>
     origin = hit == null || size.isEmpty
         ? Alignment.center
         : Alignment(2 * hit.dx / size.width - 1, 2 * hit.dy / size.height - 1);
-    growth = (pressScaleFor(GlassConstants.standard.motion, size) - 1).clamp(
-      .02,
-      widget.buoyant ? .095 : .065,
-    );
-    if (!phase.isAnimating) phase.repeat();
+    final growth = pressScaleFor(GlassConstants.standard.motion, size) - 1;
+    strength = growth > 0
+        ? ((widget.buoyant ? .11 : .085) / growth).clamp(0.0, 1.0)
+        : 0;
+    press.down(hit ?? size.center(Offset.zero), size);
     if (light.value > .22) {
       light
           .animateTo(
@@ -77,7 +76,10 @@ class _ButtonMotionState extends State<ButtonMotion>
 
   void _end() {
     pointer = null;
-    if (light.isCompleted && light.value == 1) light.reverse();
+    if (light.isCompleted && light.value == 1) {
+      press.up();
+      light.reverse();
+    }
   }
 
   void _activate() {
@@ -87,8 +89,9 @@ class _ButtonMotionState extends State<ButtonMotion>
 
   void _reset() {
     pointer = null;
+    strength = 0;
     light.reset();
-    phase.reset();
+    press.up();
   }
 
   @override
@@ -107,7 +110,7 @@ class _ButtonMotionState extends State<ButtonMotion>
   @override
   void dispose() {
     light.dispose();
-    phase.dispose();
+    press.dispose();
     super.dispose();
   }
 
@@ -141,6 +144,9 @@ class _ButtonMotionState extends State<ButtonMotion>
                   }
                 }
               : null,
+          onPointerMove: (e) {
+            if (!reduce && pointer == e.pointer) press.move(e.localPosition);
+          },
           onPointerCancel: (e) {
             if (pointer == e.pointer) _end();
           },
@@ -153,21 +159,24 @@ class _ButtonMotionState extends State<ButtonMotion>
             onTap: widget.activate,
             onTapCancel: _end,
             child: AnimatedBuilder(
-              animation: Listenable.merge([light, phase]),
+              animation: Listenable.merge([light, press]),
               child: ExcludeFocus(child: IgnorePointer(child: widget.child)),
               builder: (context, child) {
                 final t = Curves.easeInOut.transform(light.value);
-                final wave = math.sin(phase.value * math.pi * 2);
-                final stretch = .012 * t * wave;
-                final scale = 1 + growth * Curves.easeOutBack.transform(t);
+                final g = press.geometry();
                 return Transform(
                   alignment: Alignment.center,
                   transformHitTests: false,
-                  transform: Matrix4.diagonal3Values(
-                    scale + stretch,
-                    scale - stretch,
-                    1,
-                  ),
+                  transform:
+                      Matrix4.diagonal3Values(
+                        1 + (g.scaleX - 1) * strength,
+                        1 + (g.scaleY - 1) * strength,
+                        1,
+                      )..setTranslationRaw(
+                        g.translation.dx * strength,
+                        g.translation.dy * strength,
+                        0,
+                      ),
                   child: DecoratedBox(
                     position: DecorationPosition.foreground,
                     decoration: ShapeDecoration(
