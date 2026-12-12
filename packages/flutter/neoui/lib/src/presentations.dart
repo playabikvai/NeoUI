@@ -3,6 +3,8 @@
 // ignore_for_file: implementation_imports
 import 'package:adaptive_liquid_glass/src/color_picker/color_picker_metrics.dart';
 import 'package:adaptive_liquid_glass/src/picker/picker_metrics.dart';
+import 'package:adaptive_liquid_glass/src/sheet/glass_sheet_route.dart';
+import 'package:adaptive_liquid_glass/src/layer/glass_layer.dart';
 
 import 'package:flutter/physics.dart' show SpringSimulation;
 import 'package:cupertino_ui/cupertino_ui.dart'
@@ -40,59 +42,61 @@ class ColorControl extends StatelessWidget {
     while (context.mounted) {
       ModalRoute<dynamic>? sheetRoute;
       final safeBottom = MediaQuery.viewPaddingOf(context).bottom;
-      final sample = await glass.showGlassSheet<bool>(
-        // Keep the package sheet spring without sampling the entire route on
-        // every frame. Only the panel content needs to change on selection.
-        contentSurface: Theme.of(context).colorScheme.surface,
-        context: context,
-        detents: [
-          glass.GlassSheetDetent.contentHeight(
-            ColorPickerMetrics.sheetHeight +
-                GlassColorPickerPanel.extraHeight +
-                safeBottom -
-                (supportsOpacity ? 0 : ColorPickerMetrics.opacityBlock),
-          ),
-        ],
-        showGrabber: false,
-        mode: GlassRenderMode.shader,
-        builder: (sheet) {
-          sheetRoute = ModalRoute.of(sheet);
-          return RepaintBoundary(
-            child: Material(
-              type: MaterialType.transparency,
-              child: CupertinoTheme(
-                data: CupertinoThemeData(
-                  brightness: Theme.of(sheet).brightness,
-                  textTheme: CupertinoTextThemeData(
-                    textStyle: Theme.of(sheet).textTheme.bodyLarge!
-                        .copyWith(color: Theme.of(sheet).colorScheme.onSurface),
+      final navigator = Navigator.of(context);
+      final sample = await navigator.push(
+        _ColorRoute(
+          themes: InheritedTheme.capture(from: context, to: navigator.context),
+          barrierLabel: MaterialLocalizations.of(context)
+              .modalBarrierDismissLabel,
+          detents: [
+            glass.GlassSheetDetent.contentHeight(
+              ColorPickerMetrics.sheetHeight +
+                  GlassColorPickerPanel.extraHeight +
+                  safeBottom -
+                  (supportsOpacity ? 0 : ColorPickerMetrics.opacityBlock),
+            ),
+          ],
+
+          builder: (sheet) {
+            sheetRoute = ModalRoute.of(sheet);
+            return RepaintBoundary(
+              child: Material(
+                type: MaterialType.transparency,
+                child: CupertinoTheme(
+                  data: CupertinoThemeData(
+                    brightness: Theme.of(sheet).brightness,
+                    textTheme: CupertinoTextThemeData(
+                      textStyle: Theme.of(sheet).textTheme.bodyLarge!.copyWith(
+                        color: Theme.of(sheet).colorScheme.onSurface,
+                      ),
+                    ),
                   ),
-                ),
-                child: Padding(
-                  padding: EdgeInsets.only(bottom: safeBottom),
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 386),
-                      child: GlassColorPickerPanel(
-                        value: current,
-                        supportsOpacity: supportsOpacity,
-                        title: Text(label),
-                        mode: GlassRenderMode.shader,
-                        onChanged: (c) {
-                          current = c;
-                          if (context.mounted) onChanged?.call(c);
-                        },
-                        onClose: () => Navigator.pop(sheet),
-                        onEyedropper: () => Navigator.pop(sheet, true),
+                  child: Padding(
+                    padding: EdgeInsets.only(bottom: safeBottom),
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 386),
+                        child: GlassColorPickerPanel(
+                          value: current,
+                          supportsOpacity: supportsOpacity,
+                          title: Text(label),
+                          mode: GlassRenderMode.shader,
+                          onChanged: (c) {
+                            current = c;
+                            if (context.mounted) onChanged?.call(c);
+                          },
+                          onClose: () => Navigator.pop(sheet),
+                          onEyedropper: () => Navigator.pop(sheet, true),
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       );
       if (sample != true) return;
       await sheetRoute?.completed;
@@ -230,8 +234,7 @@ class _PackagePickerState<T extends Object> extends State<PackagePicker<T>> {
         : scheme.onSurface.withValues(alpha: .4);
     return GlassMenuAnchor(
       controller: controller,
-      // Use the package menu animation with its lightweight rounded surface.
-      mode: GlassRenderMode.material,
+      mode: GlassRenderMode.shader,
       placement: glass.GlassMenuPlacement.corner,
       items: [
         for (final e in widget.items.entries)
@@ -285,6 +288,50 @@ class _PackagePickerState<T extends Object> extends State<PackagePicker<T>> {
           ),
         );
       },
+    );
+  }
+}
+
+// Keep the package's slide, drag, dismissal and settled glass. On Android
+// use its frosted renderer during the slide, avoiding a full-screen
+// Impeller shader pass per frame. Keep the picker subtree mounted.
+class _ColorRoute extends GlassSheetRoute<bool> {
+  _ColorRoute({
+    required this.themes,
+    required super.builder,
+    required super.detents,
+    required super.barrierLabel,
+  }) : super(
+         initialDetent: 0,
+         showGrabber: false,
+         isDismissible: true,
+         mode: GlassRenderMode.shader,
+       );
+  final CapturedThemes themes;
+  @override
+  Widget buildPage(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+  ) {
+    final page = super.buildPage(context, animation, secondaryAnimation);
+    return themes.wrap(
+      Builder(
+        builder: (context) {
+          final theme = glass.LiquidGlassTheme.of(context);
+          final moving = theme.copyWith(androidShaderBudget: 0);
+          return GlassLayerOptOut(
+            child: AnimatedBuilder(
+              animation: animation,
+              child: page,
+              builder: (_, child) => glass.LiquidGlassTheme(
+                data: animation.isCompleted ? theme : moving,
+                child: child!,
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 }
