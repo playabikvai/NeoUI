@@ -1,0 +1,49 @@
+name: NeoUI Firebase preview
+on:
+  push:
+    branches: [build/android-firebase]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/flutter/neoui/example
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate Android Firebase client
+        env:
+          CONFIG: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          python3 - <<'PY'
+          import base64, json, os, pathlib
+          raw = os.environ["CONFIG"].strip()
+          if not raw:
+              raise SystemExit("Missing GOOGLE_SERVICES_JSON")
+          try:
+              config = json.loads(raw if raw.startswith("{") else base64.b64decode(raw))
+          except Exception:
+              raise SystemExit("Invalid Firebase JSON")
+          if not any(c.get("client_info", {}).get("android_client_info", {}).get("package_name") == "dev.neoui.app" for c in config.get("client", [])):
+              raise SystemExit("Register dev.neoui.app in Firebase and update GOOGLE_SERVICES_JSON")
+          pathlib.Path("android/app/google-services.json").write_text(json.dumps(config))
+          PY
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+      - run: flutter pub get && flutter test
+      - run: flutter build apk --release --target-platform android-arm64 --dart-define=USE_FIREBASE=true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NeoUI-arm64
+          path: packages/flutter/neoui/example/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
