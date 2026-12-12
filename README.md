@@ -5,7 +5,7 @@
 <p align="center"><strong>Adaptive glass and accessible controls for mobile, web and desktop</strong></p>
 <p align="center">English · <a href="README.fa.md" lang="fa">فارسی</a> · <a href="LICENSE">MIT</a></p>
 
-**Project kickoff · December 2026** — Research and design are underway. This repository documents the proposed first build. There is no installable SDK or runnable demo yet.
+**Flutter preview for Android** · [Run the settings gallery and tests](packages/flutter/neoui/README.md). This is a local development build. No package has been published.
 
 ## What we’re building
 
