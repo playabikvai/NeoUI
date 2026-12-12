@@ -14,7 +14,19 @@ class Gallery extends StatefulWidget {
 
 class _GalleryState extends State<Gallery> {
   bool glass = true;
-  double scale = 36;
+  bool switchValue = true;
+  final size = ValueNotifier<double>(36);
+  @override
+  void dispose() {
+    size.dispose();
+    super.dispose();
+  }
+
+  Widget sized(Widget Function(double) builder) =>
+      ValueListenableBuilder<double>(
+        valueListenable: size,
+        builder: (_, scale, _) => builder(scale),
+      );
   ThemeMode mode = ThemeMode.light;
   static const modes = [ThemeMode.light, ThemeMode.dark, ThemeMode.system];
 
@@ -31,6 +43,7 @@ class _GalleryState extends State<Gallery> {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
+    title: "NeoUI",
     debugShowCheckedModeBanner: false,
     theme: palette(Brightness.light),
     darkTheme: palette(Brightness.dark),
@@ -49,12 +62,17 @@ class _GalleryState extends State<Gallery> {
                   vertical: 24,
                 ),
                 children: [
-                  Center(
-                    child: Text(
-                      'NeoUI',
-                      style: TextStyle(
-                        fontSize: scale,
-                        fontWeight: FontWeight.w700,
+                  SizedBox(
+                    height: 60,
+                    child: Center(
+                      child: sized(
+                        (scale) => Text(
+                          'NeoUI',
+                          style: TextStyle(
+                            fontSize: scale,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -76,9 +94,15 @@ class _GalleryState extends State<Gallery> {
                           child: Row(
                             children: [
                               const Expanded(child: Text('Liquid Glass')),
-                              NeoSwitch(
-                                value: glass,
-                                onChanged: (v) => setState(() => glass = v),
+                              NeoTheme(
+                                child: NeoSwitch(
+                                  value: switchValue,
+                                  onChanged: (v) =>
+                                      setState(() => switchValue = v),
+                                  onSettled: (v) {
+                                    if (v != glass) setState(() => glass = v);
+                                  },
+                                ),
                               ),
                             ],
                           ),
@@ -87,7 +111,7 @@ class _GalleryState extends State<Gallery> {
                     ),
                   ),
                   const SizedBox(height: 24),
-                  _Heading('Title size · ${scale.round()}'),
+                  sized((scale) => _Heading('Title size · ${scale.round()}')),
                   NeoGlassContainer(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 14,
@@ -98,12 +122,41 @@ class _GalleryState extends State<Gallery> {
                         const Text('A', style: TextStyle(fontSize: 12)),
                         const SizedBox(width: 10),
                         Expanded(
-                          child: NeoSlider(
-                            min: 24,
-                            max: 48,
-                            value: scale,
-                            semanticLabel: 'Title size',
-                            onChanged: (v) => setState(() => scale = v),
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              if (glass)
+                                Positioned(
+                                  left: 0,
+                                  right: 0,
+                                  top: 29,
+                                  child: IgnorePointer(
+                                    child: Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceAround,
+                                      children: List.generate(
+                                        7,
+                                        (_) => const DecoratedBox(
+                                          decoration: BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            color: Color(0x50808088),
+                                          ),
+                                          child: SizedBox.square(dimension: 4),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              sized(
+                                (scale) => NeoSlider(
+                                  min: 24,
+                                  max: 48,
+                                  value: scale,
+                                  semanticLabel: 'Title size',
+                                  onChanged: (v) => size.value = v,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -124,7 +177,8 @@ class _GalleryState extends State<Gallery> {
                           label: 'Restore defaults',
                           onPressed: () => setState(() {
                             glass = true;
-                            scale = 36;
+                            switchValue = true;
+                            size.value = 36;
                             mode = ThemeMode.light;
                           }),
                         ),

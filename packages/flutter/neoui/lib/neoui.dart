@@ -114,8 +114,10 @@ class NeoSwitch extends StatelessWidget {
     super.key,
     required this.value,
     required this.onChanged,
+    this.onSettled,
     this.semanticLabel,
   });
+  final ValueChanged<bool>? onSettled;
   final bool value;
   final ValueChanged<bool>? onChanged;
   final String? semanticLabel;
@@ -125,7 +127,7 @@ class NeoSwitch extends StatelessWidget {
       ? Semantics(
           label: semanticLabel,
           child: GlassToggle(
-            tint: Theme.of(context).colorScheme.primary,
+            onSettled: onSettled,
             value: value,
             onChanged: onChanged,
           ),
@@ -162,6 +164,7 @@ class NeoSlider extends StatelessWidget {
       ? Semantics(
           label: semanticLabel,
           child: GlassSlider(
+            tint: const Color(0xffffbf00),
             min: min,
             max: max,
             value: value,

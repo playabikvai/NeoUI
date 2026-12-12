@@ -33,6 +33,7 @@ class GlassToggle extends StatefulWidget {
   /// Creates a toggle.
   const GlassToggle({
     super.key,
+    this.onSettled,
     required this.value,
     required this.onChanged,
     Color? tint,
@@ -45,6 +46,7 @@ class GlassToggle extends StatefulWidget {
        tint = tint ?? activeColor;
 
   /// Whether it is on.
+  final ValueChanged<bool>? onSettled;
   final bool value;
 
   /// Called with the new value; the toggle shows [value] until the parent
@@ -110,10 +112,22 @@ class _GlassToggleState extends State<GlassToggle>
     _press = AnimationController.unbounded(vsync: this);
   }
 
+  int generation = 0;
+  void _settle(int id) {
+    if (!mounted || generation != id) return;
+    if (_position.isAnimating || _press.isAnimating) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _settle(id));
+      return;
+    }
+    widget.onSettled?.call(widget.value);
+  }
+
   @override
   void didUpdateWidget(GlassToggle old) {
     super.didUpdateWidget(old);
     if (old.value != widget.value) {
+      final id = ++generation;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _settle(id));
       _dragging = false; // The external value wins over any drag.
       _spring(_position, ControlMetrics.slide, widget.value ? 1 : 0);
     }

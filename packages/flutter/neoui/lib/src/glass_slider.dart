@@ -5,6 +5,7 @@ import 'moving_lens.dart';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/physics.dart';
+import 'package:flutter/gestures.dart' show DeviceGestureSettings;
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:material_ui/material_ui.dart' show Slider;
 
@@ -101,9 +102,27 @@ class GlassSlider extends StatefulWidget {
 }
 
 class _GlassSliderState extends State<GlassSlider>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   /// 0 at rest, 1 held.
   late final AnimationController _press;
+
+  late final AnimationController _travel;
+  double _from = 0;
+  double get _shown => _travel.isAnimating
+      ? _from +
+            (_fraction - _from) * Curves.easeInOutCubic.transform(_travel.value)
+      : _fraction;
+
+  void _tap(TapUpDetails d) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _set(d.localPosition);
+      _release();
+      return;
+    }
+    _from = _shown;
+    _set(d.localPosition);
+    _travel.forward(from: 0).whenComplete(_release);
+  }
 
   double _length = 0;
 
@@ -145,11 +164,16 @@ class _GlassSliderState extends State<GlassSlider>
   @override
   void initState() {
     super.initState();
+    _travel = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 310),
+    );
     _press = AnimationController.unbounded(vsync: this);
   }
 
   @override
   void dispose() {
+    _travel.dispose();
     _press.dispose();
     super.dispose();
   }
@@ -216,56 +240,81 @@ class _GlassSliderState extends State<GlassSlider>
       decreasedValue: _label(down),
       onIncrease: _enabled ? () => widget.onChanged!(up) : null,
       onDecrease: _enabled ? () => widget.onChanged!(down) : null,
-      child: Listener(
-        onPointerDown: _enabled
-            ? (_) {
-                _springPress(1);
-                widget.onChangeStart?.call(widget.value);
-              }
-            : null,
-        onPointerUp: _enabled ? (_) => _release() : null,
-        onPointerCancel: _enabled ? (_) => _release() : null,
-        child: GestureDetector(
-          excludeFromSemantics: true,
-          onTapUp: _enabled ? (d) => _set(d.localPosition) : null,
-          onHorizontalDragUpdate: _enabled && !_vertical
-              ? (d) => _set(d.localPosition)
+      child: MediaQuery(
+        data: MediaQuery.of(
+          context,
+        ).copyWith(gestureSettings: const DeviceGestureSettings(touchSlop: 3)),
+        child: Listener(
+          behavior: HitTestBehavior.opaque,
+          onPointerDown: _enabled
+              ? (_) {
+                  _travel.stop();
+                  _springPress(1);
+                  widget.onChangeStart?.call(widget.value);
+                }
               : null,
-          onVerticalDragUpdate: _enabled && _vertical
-              ? (d) => _set(d.localPosition)
+          onPointerCancel: _enabled ? (_) => _release() : null,
+          onPointerUp: _enabled
+              ? (_) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted && !_travel.isAnimating && _press.value > 0)
+                      _springPress(0);
+                  });
+                }
               : null,
-          child: Opacity(
-            opacity: _enabled ? 1 : 0.5,
-            child: SizedBox(
-              width: _vertical ? ControlMetrics.sliderHeight : null,
-              height: _vertical ? null : ControlMetrics.sliderHeight,
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  _length = _vertical
-                      ? constraints.maxHeight
-                      : constraints.maxWidth;
-                  return AnimatedBuilder(
-                    animation: _press,
-                    builder: (context, _) => SliderTrack(
-                      geometry: _geometry,
-                      thumbBuilder: (_, thumb) => MovingLens(
-                        pressed: _press.value,
-                        position:
-                            (_geometry.rtl ? -1 : 1) *
-                            _geometry.centre(_fraction),
-                        slider: true,
-                        child: thumb,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            excludeFromSemantics: true,
+            onTapUp: _enabled ? _tap : null,
+            onHorizontalDragStart: _enabled && !_vertical
+                ? (d) => _set(d.localPosition)
+                : null,
+            onHorizontalDragEnd: _enabled && !_vertical
+                ? (_) => _release()
+                : null,
+            onVerticalDragStart: _enabled && _vertical
+                ? (d) => _set(d.localPosition)
+                : null,
+            onVerticalDragEnd: _enabled && _vertical ? (_) => _release() : null,
+            onHorizontalDragUpdate: _enabled && !_vertical
+                ? (d) => _set(d.localPosition)
+                : null,
+            onVerticalDragUpdate: _enabled && _vertical
+                ? (d) => _set(d.localPosition)
+                : null,
+            child: Opacity(
+              opacity: _enabled ? 1 : 0.5,
+              child: SizedBox(
+                width: _vertical ? ControlMetrics.sliderHeight : null,
+                height: _vertical ? null : ControlMetrics.sliderHeight,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    _length = _vertical
+                        ? constraints.maxHeight
+                        : constraints.maxWidth;
+                    return AnimatedBuilder(
+                      animation: Listenable.merge([_press, _travel]),
+                      builder: (context, _) => SliderTrack(
+                        geometry: _geometry,
+                        thumbBuilder: (_, thumb) => MovingLens(
+                          pressed: _press.value,
+                          position:
+                              (_geometry.rtl ? -1 : 1) *
+                              _geometry.centre(_shown),
+                          slider: true,
+                          child: thumb,
+                        ),
+                        fillFrom: null,
+                        fillTo: _shown,
+                        thumbs: [_shown],
+                        pressed: [_press.value],
+                        active: active,
+                        inactive: inactive,
+                        mode: widget.mode,
                       ),
-                      fillFrom: null,
-                      fillTo: _fraction,
-                      thumbs: [_fraction],
-                      pressed: [_press.value],
-                      active: active,
-                      inactive: inactive,
-                      mode: widget.mode,
-                    ),
-                  );
-                },
+                    );
+                  },
+                ),
               ),
             ),
           ),

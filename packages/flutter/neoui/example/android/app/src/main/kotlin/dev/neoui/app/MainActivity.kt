@@ -1,4 +1,4 @@
-package dev.neoui.neoui_gallery
+package dev.neoui.app
 
 import io.flutter.embedding.android.FlutterActivity
 
