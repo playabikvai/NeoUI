@@ -11,6 +11,8 @@
 
 NeoUI is an open-source project that brings existing UI libraries together under a shared design system. The aim is to let developers carry choices such as color, spacing, motion and contrast across platforms while keeping familiar controls and input behavior on each one.
 
+Inspired by **SwiftUI**, we aim to recreate the depth, translucency and fluid motion of **Liquid Glass** in NeoUI’s own visual style.
+
 Consider a navigation bar over a scrolling photo. On a capable device, its glass surface could refract the image. Elsewhere it could use a simple blur. When someone requests reduced transparency, the bar should become opaque. The labels, focus order and actions should stay consistent throughout.
 
 ## Planned components
@@ -87,8 +89,6 @@ The proposed architecture shares design values and behavior specifications. Each
 | Web · JavaScript / TypeScript | CSS foundations with optional Web Components for advanced effects |
 | React Native · JavaScript / TypeScript | Native controls with optional blur and animation libraries |
 | Desktop · C# / C++ | Keyboard navigation and resizable layouts |
-
-iOS app development is outside the current scope.
 
 ## Contributing
 
