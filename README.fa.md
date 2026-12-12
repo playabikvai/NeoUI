@@ -41,7 +41,6 @@
 <p align="center">
   <img src="assests/gifs/menus.gif" width="195" alt="منوی زمینه">
   <img src="assests/gifs/alerts.gif" width="245" alt="هشدار خروج">
-  <img src="assests/gifs/interactions.gif" width="235" alt="تنظیم نوردهی">
 </p>
 
 <p dir="ltr"><code>NeoPopupMenuButton</code> · <code>NeoPopupMenuButton.icon</code> · <code>NeoActionSheet</code> · <code>NeoAlert</code> · <code>NeoContextMenu</code> · <code>NeoPopover</code> · <code>NeoToast</code></p>
@@ -56,7 +55,9 @@
 
 ### جست‌وجو و نشانگرها
 
-<!-- ![جست‌وجو و نشانگرها](assests/gifs/search.gif) -->
+<p align="center">
+  <img src="assests/gifs/interactions.gif" width="235" alt="تنظیم نوردهی">
+</p>
 
 <p dir="ltr"><code>NeoSearchBar</code> · <code>NeoSearchBarController</code> · <code>NeoProgressIndicator</code> · <code>NeoGauge</code> · <code>NeoDatePicker</code> · <code>NeoScrollEdgeEffect</code></p>
 
