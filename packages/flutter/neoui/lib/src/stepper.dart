@@ -183,25 +183,34 @@ class _GlassStepperState extends State<GlassStepper> {
           onTapDown: enabled ? (_) => _begin(direction) : null,
           onTapCancel: _end,
           onTapUp: enabled ? (_) => _tap(direction) : null,
-          child: AnimatedScale(
-            duration: MediaQuery.disableAnimationsOf(context)
-                ? Duration.zero
-                : const Duration(milliseconds: 150),
-            curve: Curves.easeOutBack,
-            scale: _pressed == direction ? 1.11 : 1,
-            child: Center(
-              child: AnimatedContainer(
-                duration: MediaQuery.disableAnimationsOf(context)
-                    ? Duration.zero
-                    : const Duration(milliseconds: 110),
-                height: GlassStepper.size.height,
-                alignment: Alignment.center,
-                decoration: ShapeDecoration(
-                  shape: const StadiumBorder(),
-                  color: colour.withValues(
-                    alpha: _pressed == direction ? .13 : 0,
+          child: Center(
+            child: AnimatedContainer(
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 110),
+              height: GlassStepper.size.height,
+              alignment: Alignment.center,
+              decoration: ShapeDecoration(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadiusDirectional.horizontal(
+                    start: Radius.circular(
+                      direction < 0 ? GlassStepper.size.height / 2 : 0,
+                    ),
+                    end: Radius.circular(
+                      direction > 0 ? GlassStepper.size.height / 2 : 0,
+                    ),
                   ),
                 ),
+                color: colour.withValues(
+                  alpha: _pressed == direction ? .13 : 0,
+                ),
+              ),
+              child: AnimatedScale(
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 150),
+                curve: Curves.easeOutBack,
+                scale: _pressed == direction ? 1.11 : 1,
                 child: Icon(
                   direction < 0 ? CupertinoIcons.minus : CupertinoIcons.plus,
                   size: GlassStepper.glyphSize,

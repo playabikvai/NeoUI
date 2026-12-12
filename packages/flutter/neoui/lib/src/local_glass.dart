@@ -121,7 +121,12 @@ class _Capsule extends CustomPainter {
     for (var i = 0; i < data.length; i++) {
       program.setFloat(kFirstUserFloat + i, data[i]);
     }
-    canvas.drawRect(rect.inflate(6), Paint()..shader = program);
+    // The package filter also paints its input outside the lens.
+    // Bound that input to the capsule on non-white page backgrounds.
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect, Radius.circular(size.height / 2)),
+      Paint()..shader = program,
+    );
   }
 
   @override

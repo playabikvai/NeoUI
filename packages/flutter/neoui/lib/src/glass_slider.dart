@@ -44,6 +44,7 @@ class GlassSlider extends StatefulWidget {
     this.min = 0,
     this.max = 1,
     this.divisions,
+    this.restoring = false,
     this.onChangeStart,
     this.onChangeEnd,
     Color? tint,
@@ -60,6 +61,7 @@ class GlassSlider extends StatefulWidget {
        assert(divisions == null || divisions > 0, 'divisions must be > 0');
 
   /// The current value, from [min] to [max].
+  final bool restoring;
   final double value;
 
   /// Called as the user drags; null disables the slider.
@@ -145,8 +147,18 @@ class _GlassSliderState extends State<GlassSlider>
     return _stop(_raw) + (_raw - _stop(_raw)) * progress;
   }
 
+  double get _fill {
+    final pos = _shown;
+    if (_geometry.travel <= 0) return pos;
+    final end = ControlMetrics.sliderThumbWidth / 2 / _geometry.travel;
+    if (pos <= end) return pos * 2 - end;
+    if (pos >= 1 - end) return pos * 2 - 1 + end;
+    return pos;
+  }
+
   void _finishEdge() {
     if (widget.divisions != null &&
+        _edge.isDismissed &&
         !_touching &&
         (_target == 0 || _target == 1)) {
       if (MediaQuery.disableAnimationsOf(context)) {
@@ -188,9 +200,12 @@ class _GlassSliderState extends State<GlassSlider>
   @override
   void didUpdateWidget(GlassSlider old) {
     super.didUpdateWidget(old);
+    if (!_touching && old.restoring != widget.restoring)
+      _springPress(widget.restoring ? 1 : 0);
     if (_fraction == _target) return;
     if (widget.divisions != null) {
-      _go(_fraction, 320);
+      if (!_touching) _springPress(1);
+      _go(_fraction, 370, tap: !_touching);
     } else {
       _travel.stop();
       _target = _fraction;
@@ -279,7 +294,7 @@ class _GlassSliderState extends State<GlassSlider>
     if (tap) {
       _go(target, widget.divisions == null ? 310 : 355, tap: true);
     } else if (widget.divisions != null) {
-      final duration = 135 + 155 / (1 + _speed / 310);
+      final duration = 175 + 175 / (1 + _speed / 310);
       _go(target, duration.round(), drag: true);
     } else {
       _travel.stop();
@@ -495,7 +510,7 @@ class _GlassSliderState extends State<GlassSlider>
                                 ),
                               ),
                               fillFrom: null,
-                              fillTo: _shown,
+                              fillTo: _fill,
                               thumbs: [_shown],
                               pressed: [_press.value],
                               active: active,

@@ -98,10 +98,12 @@ class NeoButtonSurface extends InheritedWidget {
     super.key,
     required super.child,
     this.lightGlass = false,
+    this.overGradient = false,
   });
-  final bool lightGlass;
+  final bool lightGlass, overGradient;
   @override
-  bool updateShouldNotify(NeoButtonSurface old) => old.lightGlass != lightGlass;
+  bool updateShouldNotify(NeoButtonSurface old) =>
+      old.lightGlass != lightGlass || old.overGradient != overGradient;
 }
 
 class _Joined extends InheritedWidget {
@@ -432,21 +434,25 @@ class NeoButton extends StatelessWidget {
       return Opacity(
         opacity: enabled ? 1 : .45,
         child: flat
-            ? _only
+            ? _only || surface.overGradient
                   ? DecoratedBox(
-                      decoration: const ShapeDecoration(
-                        shape: StadiumBorder(
+                      decoration: ShapeDecoration(
+                        shape: const StadiumBorder(
                           side: BorderSide(width: .7, color: Color(0x77ffffff)),
                         ),
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            Color(0x48ffffff),
-                            Color(0x1cffffff),
-                            Color(0x35ffffff),
-                          ],
-                        ),
+                        gradient: !clear
+                            ? const LinearGradient(
+                                colors: [Color(0x88ffffff), Color(0x4cffffff)],
+                              )
+                            : const LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [
+                                  Color(0x48ffffff),
+                                  Color(0x1cffffff),
+                                  Color(0x35ffffff),
+                                ],
+                              ),
                       ),
                       child: content,
                     )
@@ -680,9 +686,11 @@ class NeoSlider extends StatelessWidget {
     this.max = 1,
     this.semanticLabel,
     this.divisions,
+    this.restoring = false,
   }) : assert(divisions == null || divisions > 0),
        assert(min < max),
        assert(value >= min && value <= max);
+  final bool restoring;
   final int? divisions;
   final double value;
   final double min;
@@ -695,6 +703,7 @@ class NeoSlider extends StatelessWidget {
       ? Semantics(
           label: semanticLabel,
           child: GlassSlider(
+            restoring: restoring,
             divisions: divisions,
             tint: const Color(0xffffbf00),
             min: min,

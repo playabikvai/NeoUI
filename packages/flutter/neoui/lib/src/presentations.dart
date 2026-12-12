@@ -1,8 +1,8 @@
 // Package internals pinned to adaptive_liquid_glass 0.8.0. Reuse its panel,
 // geometry and springs without capturing the entire screen for each frame.
 // ignore_for_file: implementation_imports
-import 'dart:math' as math;
-import 'dart:ui' show ImageFilter;
+import 'package:adaptive_liquid_glass/src/color_picker/color_picker_metrics.dart';
+import 'package:adaptive_liquid_glass/src/picker/picker_metrics.dart';
 
 import 'package:flutter/physics.dart' show SpringSimulation;
 import 'package:cupertino_ui/cupertino_ui.dart'
@@ -13,17 +13,14 @@ import 'package:adaptive_liquid_glass/src/color_picker/color_swatch_dot.dart';
 
 import 'color_panel.dart';
 
-import 'package:adaptive_liquid_glass/src/menu/glass_menu_anchor.dart';
+import 'repeat_anchor.dart';
+
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:adaptive_liquid_glass/adaptive_liquid_glass.dart' as glass;
 
 import 'package:adaptive_liquid_glass/src/color_picker/eyedropper.dart';
 import 'package:adaptive_liquid_glass/adaptive_liquid_glass.dart'
     show GlassRenderMode;
-
-final _spring = SpringSimulation(MenuMetrics.open, 0, 1, 0);
-double _progress(double t) => t == 1 ? 1 : _spring.x(.42 * t);
-const _open = Duration(milliseconds: 420);
 
 class ColorControl extends StatelessWidget {
   const ColorControl({
@@ -41,106 +38,55 @@ class ColorControl extends StatelessWidget {
   Future<void> _show(BuildContext context) async {
     var current = value;
     while (context.mounted) {
-      final route = PageRouteBuilder<bool>(
-        opaque: false,
-        barrierDismissible: true,
-        barrierLabel: 'Dismiss',
-        barrierColor: Colors.black26,
-        transitionDuration: _open,
-        reverseTransitionDuration: const Duration(milliseconds: 240),
-        pageBuilder: (sheet, _, _) => SafeArea(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              10,
-              8,
-              10,
-              8 + MediaQuery.viewInsetsOf(sheet).bottom,
-            ),
-            child: Align(
-              alignment: Alignment.bottomCenter,
-              child: RepaintBoundary(
-                child: Container(
-                  constraints: const BoxConstraints(maxWidth: 440),
-                  decoration: BoxDecoration(
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x24000000),
-                        blurRadius: 18,
-                        offset: Offset(0, 6),
-                      ),
-                    ],
-                    borderRadius: BorderRadius.circular(36),
+      ModalRoute<dynamic>? sheetRoute;
+      final sample = await glass.showGlassSheet<bool>(
+        context: context,
+        detents: [
+          glass.GlassSheetDetent.contentHeight(
+            ColorPickerMetrics.sheetHeight -
+                (supportsOpacity ? 0 : ColorPickerMetrics.opacityBlock),
+          ),
+        ],
+        showGrabber: false,
+        mode: GlassRenderMode.shader,
+        builder: (sheet) {
+          sheetRoute = ModalRoute.of(sheet);
+          return RepaintBoundary(
+            child: Material(
+              type: MaterialType.transparency,
+              child: CupertinoTheme(
+                data: CupertinoThemeData(
+                  brightness: Theme.of(sheet).brightness,
+                  textTheme: CupertinoTextThemeData(
+                    textStyle: Theme.of(sheet).textTheme.bodyLarge!
+                        .copyWith(color: Theme.of(sheet).colorScheme.onSurface),
                   ),
-                  clipBehavior: Clip.antiAlias,
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: Theme.of(sheet).brightness == Brightness.dark
-                              ? const [Color(0xad353539), Color(0xbc19191b)]
-                              : const [Color(0xcdfafafd), Color(0xddf0f0f5)],
-                        ),
-                        borderRadius: BorderRadius.circular(36),
-                        border: Border.all(
-                          color: const Color(0x38ffffff),
-                          width: .7,
-                        ),
-                      ),
-                      child: Material(
-                        type: MaterialType.transparency,
-                        child: CupertinoTheme(
-                          data: CupertinoThemeData(
-                            brightness: Theme.of(sheet).brightness,
-                            textTheme: CupertinoTextThemeData(
-                              textStyle: Theme.of(sheet).textTheme.bodyLarge!
-                                  .copyWith(
-                                    color: Theme.of(sheet)
-                                        .colorScheme
-                                        .onSurface,
-                                  ),
-                            ),
-                          ),
-                          child: GlassColorPickerPanel(
-                            value: current,
-                            supportsOpacity: supportsOpacity,
-                            title: Text(label),
-                            mode: GlassRenderMode.shader,
-                            onChanged: (c) {
-                              current = c;
-                              if (context.mounted) onChanged?.call(c);
-                            },
-                            onClose: () => Navigator.pop(sheet),
-                            onEyedropper: () => Navigator.pop(sheet, true),
-                          ),
-                        ),
-                      ),
+                ),
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 386),
+                    child: GlassColorPickerPanel(
+                      value: current,
+                      supportsOpacity: supportsOpacity,
+                      title: Text(label),
+                      mode: GlassRenderMode.shader,
+                      onChanged: (c) {
+                        current = c;
+                        if (context.mounted) onChanged?.call(c);
+                      },
+                      onClose: () => Navigator.pop(sheet),
+                      onEyedropper: () => Navigator.pop(sheet, true),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-        ),
-        transitionsBuilder: (_, a, _, child) {
-          final p = _progress(a.value);
-          final squash = math.sin(math.pi * p);
-          return FractionalTranslation(
-            translation: Offset(0, 1 - p),
-            child: Transform.scale(
-              alignment: Alignment.bottomCenter,
-              scaleX: .88 + .12 * p + .035 * squash,
-              scaleY: .78 + .22 * p - .04 * squash,
-              child: child,
-            ),
           );
         },
       );
-      final sample = await Navigator.push(context, route);
       if (sample != true) return;
-      await route.completed;
+      await sheetRoute?.completed;
       if (!context.mounted) return;
       final picked = await pickColorFromApp(context);
       if (picked != null && context.mounted) {
@@ -238,18 +184,19 @@ class PackagePicker<T extends Object> extends StatefulWidget {
 }
 
 class _PackagePickerState<T extends Object> extends State<PackagePicker<T>> {
-  final controller = glass.GlassMenuController();
+  final anchor = GlobalKey<RepeatAnchorState>();
+  bool get isOpen => anchor.currentState?.isOpen ?? false;
   LocalHistoryEntry? entry;
-  void open() {
-    if (entry != null || controller.isOpen) return;
+  void open(VoidCallback showMenu) {
+    if (entry != null || isOpen) return;
     final route = ModalRoute.of(context);
-    controller.open();
-    if (route == null || !controller.isOpen) return;
+    showMenu();
+    if (route == null || !isOpen) return;
     entry = LocalHistoryEntry(
       impliesAppBarDismissal: false,
       onRemove: () {
         entry = null;
-        if (mounted && controller.isOpen) controller.close();
+        if (mounted && isOpen) anchor.currentState?.close();
       },
     );
     route.addLocalHistoryEntry(entry!);
@@ -273,9 +220,9 @@ class _PackagePickerState<T extends Object> extends State<PackagePicker<T>> {
         ? scheme.primary
         : scheme.onSurface.withValues(alpha: .4);
     return GlassMenuAnchor(
-      controller: controller,
+      key: anchor,
       mode: GlassRenderMode.shader,
-      placement: glass.GlassMenuPlacement.centred,
+      placement: glass.GlassMenuPlacement.corner,
       items: [
         for (final e in widget.items.entries)
           glass.GlassMenuItem(
@@ -284,9 +231,9 @@ class _PackagePickerState<T extends Object> extends State<PackagePicker<T>> {
             onSelected: enabled ? () => widget.onChanged?.call(e.key) : null,
           ),
       ],
-      builder: (context, _) {
+      builder: (context, showMenu) {
         // The opener remounts after selection or outside dismissal.
-        if (entry != null && !controller.isOpen) {
+        if (entry != null && !isOpen) {
           final previous = entry;
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted && previous == entry) previous?.remove();
@@ -298,9 +245,11 @@ class _PackagePickerState<T extends Object> extends State<PackagePicker<T>> {
           label: widget.semanticLabel,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: enabled ? open : null,
+            onTap: enabled ? () => open(showMenu) : null,
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
+              padding: const EdgeInsets.symmetric(
+                vertical: PickerMetrics.verticalPadding,
+              ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -314,7 +263,7 @@ class _PackagePickerState<T extends Object> extends State<PackagePicker<T>> {
                       style: TextStyle(fontSize: 17, color: color),
                     ),
                   ),
-                  const SizedBox(width: 5),
+                  const SizedBox(width: PickerMetrics.chevronGap),
                   Icon(
                     CupertinoIcons.chevron_up_chevron_down,
                     size: 13,

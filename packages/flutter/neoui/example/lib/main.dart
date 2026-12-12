@@ -153,6 +153,7 @@ class _GalleryState extends State<Gallery> with SingleTickerProviderStateMixin {
                             (scale) => _ModeFade(
                               glass: glass,
                               child: NeoSlider(
+                                restoring: restore.isAnimating,
                                 min: 24,
                                 max: 48,
                                 value: scale,

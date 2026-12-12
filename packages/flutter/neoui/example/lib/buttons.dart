@@ -22,9 +22,16 @@ class _ButtonsPageState extends State<ButtonsPage> {
   ];
   int size = 2;
   bool enabled = true;
+  final selected = ValueNotifier<NeoButtonStyle>(NeoButtonStyle.glass);
   final result = ValueNotifier<String>('Try a button');
+  void choose(NeoButtonStyle style) {
+    selected.value = style;
+    result.value = 'Pressed · ${names[style.index]}';
+  }
+
   @override
   void dispose() {
+    selected.dispose();
     result.dispose();
     super.dispose();
   }
@@ -83,11 +90,14 @@ class _ButtonsPageState extends State<ButtonsPage> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  _PanelButtons(
-                    enabled: enabled,
+                  _TestCard(
+                    selected: selected,
                     scale: scale,
-                    onTap: (name) => result.value = 'Pressed · $name',
+                    enabled: enabled,
+                    onTap: choose,
                   ),
+                  const SizedBox(height: 14),
+                  _PanelButtons(enabled: enabled, scale: scale, onTap: choose),
                 ],
               ),
             ),
@@ -106,7 +116,7 @@ class _PanelButtons extends StatelessWidget {
   });
   final bool enabled;
   final NeoButtonSize scale;
-  final ValueChanged<String> onTap;
+  final ValueChanged<NeoButtonStyle> onTap;
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
@@ -127,9 +137,7 @@ class _PanelButtons extends StatelessWidget {
                 tint: style == NeoButtonStyle.prominentGlass
                     ? const Color(0xff178afa)
                     : null,
-                onPressed: enabled
-                    ? () => onTap(_ButtonsPageState.names[style.index])
-                    : null,
+                onPressed: enabled ? () => onTap(style) : null,
               ),
             ),
         ],
@@ -286,6 +294,132 @@ class _SpringGroupState extends State<_SpringGroup>
           ),
         );
       },
+    );
+  }
+}
+
+class _TestCard extends StatefulWidget {
+  const _TestCard({
+    required this.selected,
+    required this.enabled,
+    required this.scale,
+    required this.onTap,
+  });
+  final ValueNotifier<NeoButtonStyle> selected;
+  final bool enabled;
+  final NeoButtonSize scale;
+  final ValueChanged<NeoButtonStyle> onTap;
+  @override
+  State<_TestCard> createState() => _TestCardState();
+}
+
+class _TestCardState extends State<_TestCard> {
+  static const palettes = [
+    [Color(0xff3945aa), Color(0xffa667ce), Color(0xffffa585)],
+    [Color(0xff07324a), Color(0xff087581), Color(0xff47daca)],
+    [Color(0xff5d2038), Color(0xffd34456), Color(0xffffc964)],
+    [Color(0xff161c37), Color(0xff343956), Color(0xff717bbd)],
+  ];
+  int palette = 0;
+  @override
+  Widget build(BuildContext context) {
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 230);
+    return RepaintBoundary(
+      child: AnimatedContainer(
+        key: const ValueKey('button-preview'),
+        duration: duration,
+        curve: Curves.easeInOut,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(24),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: palettes[palette],
+          ),
+        ),
+        child: Column(
+          children: [
+            SizedBox(
+              height: 90,
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  child: NeoButtonSurface(
+                    lightGlass: true,
+                    overGradient: true,
+                    child: ValueListenableBuilder(
+                      valueListenable: widget.selected,
+                      builder: (_, style, _) => AnimatedSwitcher(
+                        duration: duration,
+                        child: NeoButton(
+                          key: ValueKey(style),
+                          style: style,
+                          label: _ButtonsPageState.names[style.index],
+                          size: widget.scale,
+                          foregroundColor:
+                              style == NeoButtonStyle.plain ||
+                                  style == NeoButtonStyle.glass ||
+                                  style == NeoButtonStyle.clearGlass
+                              ? Colors.white
+                              : null,
+                          tint: style == NeoButtonStyle.prominentGlass
+                              ? const Color(0xff178afa)
+                              : null,
+                          onPressed: widget.enabled
+                              ? () => widget.onTap(style)
+                              : null,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (var i = 0; i < palettes.length; i++)
+                  Semantics(
+                    button: true,
+                    selected: i == palette,
+                    label: 'Gradient ${i + 1}',
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => setState(() => palette = i),
+                      child: SizedBox.square(
+                        dimension: 44,
+                        child: Center(
+                          child: AnimatedContainer(
+                            duration: duration,
+                            width: i == palette ? 27 : 21,
+                            height: i == palette ? 27 : 21,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: palettes[i],
+                              ),
+                              border: Border.all(
+                                color: i == palette
+                                    ? Colors.white
+                                    : Colors.white54,
+                                width: i == palette ? 2 : 1,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 4),
+          ],
+        ),
+      ),
     );
   }
 }

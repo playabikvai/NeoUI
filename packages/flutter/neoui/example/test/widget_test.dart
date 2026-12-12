@@ -65,6 +65,25 @@ void main() {
         );
       }
     }
+    await tester.tapAt(rect.centerRight - const Offset(1, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.ancestor(
+        of: find.text('Reset event'),
+        matching: find.byType(NeoButton),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 140));
+    expect(
+      tester
+          .widgetList<MovingLens>(find.byType(MovingLens))
+          .singleWhere((l) => l.slider)
+          .pressed,
+      greaterThan(.4),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.widget<NeoSlider>(slider).value, 15);
     await tester.tap(find.text('Never'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 150));
@@ -249,6 +268,8 @@ void main() {
         greaterThan(oldSize),
       );
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Tinted'));
+      await tester.pumpAndSettle();
       await tester.tap(
         find.ancestor(
           of: find.text('Tinted'),
@@ -256,14 +277,28 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView).last, const Offset(0, 280));
+      await tester.pumpAndSettle();
       expect(find.text('Pressed · Tinted'), findsOneWidget);
+      final preview = find.byKey(const ValueKey('button-preview'));
+      await tester.ensureVisible(preview);
+      await tester.pumpAndSettle();
+      final demo = find.descendant(
+        of: preview,
+        matching: find.byType(NeoButton),
+      );
+      expect(tester.widget<NeoButton>(demo).style, NeoButtonStyle.tinted);
+      await tester.tap(demo);
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView).last, const Offset(0, 580));
+      await tester.pumpAndSettle();
       await tester.tap(find.byType(NeoSwitch));
       await tester.pumpAndSettle();
       expect(
         tester
             .widgetList<NeoButton>(find.byType(NeoButton))
             .where((b) => b.onPressed == null),
-        hasLength(9),
+        hasLength(10),
       );
       await tester.pageBack();
       await tester.pump();
