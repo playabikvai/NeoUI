@@ -5,6 +5,30 @@ import 'package:neoui_gallery/main.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  testWidgets('held slider retains the pointer outside Title size', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 540);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const Gallery());
+    await tester.pumpAndSettle();
+    final slider = find.byType(NeoSlider);
+    final start = tester.getCenter(slider);
+    final g = await tester.startGesture(start);
+    await tester.pump(const Duration(milliseconds: 350));
+    await g.moveBy(const Offset(0, -100));
+    await tester.pump();
+    await g.moveBy(const Offset(70, 0));
+    await tester.pump();
+    expect(tester.widget<NeoSlider>(slider).value, greaterThan(36));
+    await g.moveBy(const Offset(-140, 0));
+    await tester.pump();
+    expect(tester.widget<NeoSlider>(slider).value, lessThan(36));
+    expect(tester.getCenter(slider), start);
+    await g.up();
+    await tester.pumpAndSettle();
+  });
   testWidgets('Appearance moves to slot centers despite hold jitter', (
     tester,
   ) async {

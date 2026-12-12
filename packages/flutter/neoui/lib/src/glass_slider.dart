@@ -5,7 +5,8 @@ import 'moving_lens.dart';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/physics.dart';
-import 'package:flutter/gestures.dart' show DeviceGestureSettings;
+import 'package:flutter/gestures.dart'
+    show DeviceGestureSettings, LongPressGestureRecognizer;
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:material_ui/material_ui.dart' show Slider, Theme;
 
@@ -261,70 +262,96 @@ class _GlassSliderState extends State<GlassSlider>
                   });
                 }
               : null,
-          child: GestureDetector(
+          // Claim a deliberate hold before the parent scroll view can
+          // take a vertical excursion. Quick vertical swipes still scroll.
+          child: RawGestureDetector(
             behavior: HitTestBehavior.opaque,
             excludeFromSemantics: true,
-            onTapUp: _enabled ? _tap : null,
-            onHorizontalDragStart: _enabled && !_vertical
-                ? (d) => _set(d.localPosition)
-                : null,
-            onHorizontalDragEnd: _enabled && !_vertical
-                ? (_) => _release()
-                : null,
-            onVerticalDragStart: _enabled && _vertical
-                ? (d) => _set(d.localPosition)
-                : null,
-            onVerticalDragEnd: _enabled && _vertical ? (_) => _release() : null,
-            onHorizontalDragUpdate: _enabled && !_vertical
-                ? (d) => _set(d.localPosition)
-                : null,
-            onVerticalDragUpdate: _enabled && _vertical
-                ? (d) => _set(d.localPosition)
-                : null,
-            child: Opacity(
-              opacity: _enabled ? 1 : 0.5,
-              child: SizedBox(
-                width: _vertical ? ControlMetrics.sliderHeight : null,
-                height: _vertical ? null : ControlMetrics.sliderHeight,
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    _length = _vertical
-                        ? constraints.maxHeight
-                        : constraints.maxWidth;
-                    return AnimatedBuilder(
-                      animation: Listenable.merge([_press, _travel]),
-                      builder: (context, _) => SliderTrack(
-                        geometry: _geometry,
-                        thumbBuilder: (_, thumb) => MovingLens(
-                          pressed: _press.value,
-                          position:
-                              (_geometry.rtl ? -1 : 1) *
-                              _geometry.centre(_shown),
-                          slider: true,
-                          track: (
-                            active: active,
-                            inactive: inactive,
-                            rtl: _geometry.rtl,
-                            before: _geometry.centre(_shown),
-                            after: _length - _geometry.centre(_shown),
-                          ),
-                          child: const DecoratedBox(
-                            decoration: ShapeDecoration(
-                              shape: StadiumBorder(),
-                              color: GlassColors.thumb,
+            gestures: {
+              if (_enabled)
+                LongPressGestureRecognizer:
+                    GestureRecognizerFactoryWithHandlers<
+                      LongPressGestureRecognizer
+                    >(
+                      () => LongPressGestureRecognizer(
+                        duration: const Duration(milliseconds: 150),
+                      ),
+                      (g) {
+                        g.onLongPressMoveUpdate = (d) => _set(d.localPosition);
+                        g.onLongPressEnd = (d) {
+                          _set(d.localPosition);
+                          _release();
+                        };
+                      },
+                    ),
+            },
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              excludeFromSemantics: true,
+              onTapUp: _enabled ? _tap : null,
+              onHorizontalDragStart: _enabled && !_vertical
+                  ? (d) => _set(d.localPosition)
+                  : null,
+              onHorizontalDragEnd: _enabled && !_vertical
+                  ? (_) => _release()
+                  : null,
+              onVerticalDragStart: _enabled && _vertical
+                  ? (d) => _set(d.localPosition)
+                  : null,
+              onVerticalDragEnd: _enabled && _vertical
+                  ? (_) => _release()
+                  : null,
+              onHorizontalDragUpdate: _enabled && !_vertical
+                  ? (d) => _set(d.localPosition)
+                  : null,
+              onVerticalDragUpdate: _enabled && _vertical
+                  ? (d) => _set(d.localPosition)
+                  : null,
+              child: Opacity(
+                opacity: _enabled ? 1 : 0.5,
+                child: SizedBox(
+                  width: _vertical ? ControlMetrics.sliderHeight : null,
+                  height: _vertical ? null : ControlMetrics.sliderHeight,
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      _length = _vertical
+                          ? constraints.maxHeight
+                          : constraints.maxWidth;
+                      return AnimatedBuilder(
+                        animation: Listenable.merge([_press, _travel]),
+                        builder: (context, _) => SliderTrack(
+                          geometry: _geometry,
+                          thumbBuilder: (_, thumb) => MovingLens(
+                            pressed: _press.value,
+                            position:
+                                (_geometry.rtl ? -1 : 1) *
+                                _geometry.centre(_shown),
+                            slider: true,
+                            track: (
+                              active: active,
+                              inactive: inactive,
+                              rtl: _geometry.rtl,
+                              before: _geometry.centre(_shown),
+                              after: _length - _geometry.centre(_shown),
+                            ),
+                            child: const DecoratedBox(
+                              decoration: ShapeDecoration(
+                                shape: StadiumBorder(),
+                                color: GlassColors.thumb,
+                              ),
                             ),
                           ),
+                          fillFrom: null,
+                          fillTo: _shown,
+                          thumbs: [_shown],
+                          pressed: [_press.value],
+                          active: active,
+                          inactive: inactive,
+                          mode: widget.mode,
                         ),
-                        fillFrom: null,
-                        fillTo: _shown,
-                        thumbs: [_shown],
-                        pressed: [_press.value],
-                        active: active,
-                        inactive: inactive,
-                        mode: widget.mode,
-                      ),
-                    );
-                  },
+                      );
+                    },
+                  ),
                 ),
               ),
             ),

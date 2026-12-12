@@ -284,6 +284,8 @@ class _GlassToggleState extends State<GlassToggle>
                             child: MovingLens(
                               pressed: _press.value,
                               position: _rtl ? -x : x,
+                              toggleSide: (_rtl ? -1 : 1) * (2 * p - 1),
+                              tint: Color.lerp(off, on, p),
                               child: GlassThumb(
                                 pressed: 0,
                                 color: GlassColors.thumb,
@@ -316,29 +318,23 @@ class _Track extends CustomPainter {
     // Mirror the same circular cap for both directions. The shoulder
     // narrows just inside the lens instead of tapering all the way to a tip.
     final amount = t * (2 * position - 1).abs();
-    final inset = 3 * amount;
+    final inset = 3.2 * amount;
     final radius = h - inset;
     final end = w - 2.5 * amount - radius;
-    final shoulder = w * .43;
+    // Ease the track into the narrower capsule inside the glass.
+    final shoulder = w * .35;
     final path = Path()
       ..moveTo(h, 0)
       ..lineTo(shoulder, 0)
-      ..cubicTo(
-        shoulder - 1 * amount,
-        inset,
-        shoulder + 2,
-        inset,
-        shoulder + 6,
-        inset,
-      )
+      ..cubicTo(shoulder + 3, 0, shoulder - 1, inset, shoulder + 7, inset)
       ..lineTo(end, inset)
       ..arcToPoint(Offset(end, 2 * h - inset), radius: Radius.circular(radius))
-      ..lineTo(shoulder + 6, 2 * h - inset)
+      ..lineTo(shoulder + 7, 2 * h - inset)
       ..cubicTo(
-        shoulder + 2,
+        shoulder - 1,
         2 * h - inset,
-        shoulder - amount,
-        2 * h - inset,
+        shoulder + 3,
+        2 * h,
         shoulder,
         2 * h,
       )

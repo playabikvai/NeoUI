@@ -19,11 +19,15 @@ class MovingLens extends StatefulWidget {
     required this.position,
     required this.child,
     this.slider = false,
+    this.toggleSide = 0,
+    this.tint,
     this.track,
   });
   final double pressed, position;
   final Widget child;
   final bool slider;
+  final double toggleSide;
+  final Color? tint;
   final LensTrack? track;
 
   @override
@@ -95,7 +99,7 @@ class _MovingLensState extends State<MovingLens>
     animation: phase,
     child: widget.child,
     builder: (context, child) {
-      final t = widget.pressed.clamp(0.0, 1.0);
+      final t = widget.pressed < .0001 ? 0.0 : widget.pressed.clamp(0.0, 1.0);
       final a = phase.value * 2 * math.pi;
       final drift = (1.55 * math.sin(a) + .45 * math.sin(3 * a)) * t;
       final stretch = (.035 * math.sin(2 * a) + lag.abs() * .025) * t;
@@ -106,7 +110,7 @@ class _MovingLensState extends State<MovingLens>
       final sy =
           (widget.slider ? .833 + .75 * t : 1 + .58 * t) * (1 - stretch * .55);
       return Transform.translate(
-        offset: Offset(drift + lag * t, 0),
+        offset: Offset(drift + lag * t + 2.2 * widget.toggleSide * t, 0),
         transformHitTests: false,
         child: Transform.scale(
           scaleX: sx,
@@ -116,6 +120,8 @@ class _MovingLensState extends State<MovingLens>
               t,
               widget.slider,
               widget.track,
+              widget.toggleSide,
+              widget.tint,
               sx,
               sy,
               drift + lag * t,
@@ -134,6 +140,8 @@ class _Optics extends CustomPainter {
     this.t,
     this.slider,
     this.track,
+    this.side,
+    this.tint,
     this.sx,
     this.sy,
     this.dx,
@@ -142,7 +150,8 @@ class _Optics extends CustomPainter {
   final double t;
   final bool slider, dark;
   final LensTrack? track;
-  final double sx, sy, dx;
+  final double sx, sy, dx, side;
+  final Color? tint;
   @override
   void paint(Canvas c, Size size) {
     final r = Offset.zero & size;
@@ -174,6 +183,47 @@ class _Optics extends CustomPainter {
     Color white(double a) => Color.fromRGBO(255, 255, 255, t * a);
     // Refract only the final few logical pixels where the track meets
     // each curved edge. Keep the middle and the value endpoint unchanged.
+    // The green reflection follows the moving lens, fading into the
+    // top and bottom rim. Draw one curved entry and mirror it in both axes.
+    if (tint != null && side != 0) {
+      final a = side.abs() * t;
+      c.save();
+      if (side < 0) {
+        c.translate(size.width, 0);
+        c.scale(-1, 1);
+      }
+      for (final top in [true, false]) {
+        c.save();
+        if (!top) {
+          c.translate(0, size.height);
+          c.scale(1, -1);
+        }
+        final flare = Path()
+          ..moveTo(0, 12)
+          ..lineTo(0, 0)
+          ..lineTo(24, 0)
+          ..cubicTo(19, .65, 12, .05, 9, 1.1)
+          ..cubicTo(6, 2, 4.4, 5.1, 6.5, 5.2)
+          ..cubicTo(7.5, 5.4, 10, 5.4, 12, 5.4)
+          ..lineTo(12, 12)
+          ..close();
+        c.drawPath(
+          flare,
+          Paint()
+            ..shader = LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              stops: const [0, .11, .45, 1],
+              colors: [
+                for (final f in [.46, 1.0, 1.0, 1.0])
+                  tint!.withValues(alpha: a * f),
+              ],
+            ).createShader(r),
+        );
+        c.restore();
+      }
+      c.restore();
+    }
     final bar = track;
     if (bar != null) {
       for (final left in [true, false]) {
@@ -229,6 +279,8 @@ class _Optics extends CustomPainter {
 
   @override
   bool shouldRepaint(_Optics old) =>
+      old.tint != tint ||
+      old.side != side ||
       old.track != track ||
       old.sx != sx ||
       old.sy != sy ||
