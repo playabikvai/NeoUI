@@ -285,6 +285,7 @@ class _GlassToggleState extends State<GlassToggle>
                               Positioned.fill(
                                 child: CustomPaint(
                                   painter: _Track(
+                                    !_reduceMotion && _press.velocity < 0,
                                     lensRect,
                                     Color.lerp(off, on, p)!,
                                     _rtl ? 1 - p : p,
@@ -330,7 +331,8 @@ class _GlassToggleState extends State<GlassToggle>
 // Pinch the underlying track toward the lens centre, mirroring in RTL.
 class _Track extends CustomPainter {
   final Rect lens;
-  const _Track(this.lens, this.color, this.position, this.t);
+  final bool closing;
+  const _Track(this.closing, this.lens, this.color, this.position, this.t);
   final Color color;
   final double position, t;
   @override
@@ -389,12 +391,17 @@ class _Track extends CustomPainter {
       c.translate(w, 0);
       c.scale(-1, 1);
     }
-    c.drawPath(path, Paint()..color = color);
+    final paint = Paint()..color = color;
+    // Only blur the refracted track, with zero blur at either endpoint.
+    if (closing && t > 0 && t < 1)
+      paint.maskFilter = MaskFilter.blur(BlurStyle.normal, 8 * t * (1 - t));
+    c.drawPath(path, paint);
     c.restore();
   }
 
   @override
   bool shouldRepaint(_Track old) =>
+      old.closing != closing ||
       old.lens != lens ||
       old.t != t ||
       old.position != position ||

@@ -1,3 +1,4 @@
+import 'controls.dart';
 import "buttons.dart";
 
 import "package:firebase_core/firebase_core.dart";
@@ -195,31 +196,33 @@ class _GalleryState extends State<Gallery> {
                   ),
                   const SizedBox(height: 16),
                   Builder(
-                    builder: (context) => Center(
-                      child: NeoButton(
-                        label: "Buttons",
-                        icon: Icons.widgets,
-                        style: NeoButtonStyle.prominentGlass,
-                        onPressed: () => Navigator.of(context).push(
-                          PageRouteBuilder<void>(
-                            allowSnapshotting: false,
-                            transitionDuration: const Duration(
-                              milliseconds: 185,
-                            ),
-                            reverseTransitionDuration: const Duration(
-                              milliseconds: 155,
-                            ),
-                            transitionsBuilder: (_, animation, _, child) =>
-                                FadeTransition(
-                                  opacity: animation,
-                                  child: child,
+                    builder: (context) => NeoButtonSurface(
+                      child: Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: 10,
+                        runSpacing: 10,
+                        children: [
+                          for (final buttons in [true, false])
+                            NeoButton(
+                              label: buttons ? 'Buttons' : 'Controls',
+                              icon: buttons ? Icons.widgets : Icons.tune,
+                              style: NeoButtonStyle.prominentGlass,
+                              onPressed: () => Navigator.of(context).push(
+                                PageRouteBuilder<void>(
+                                  transitionDuration: Duration.zero,
+                                  reverseTransitionDuration: Duration.zero,
+                                  pageBuilder: (_, _, _) => NeoTheme(
+                                    glassEnabled: glass,
+                                    child: NeoButtonSurface(
+                                      child: buttons
+                                          ? const ButtonsPage()
+                                          : const ControlsPage(),
+                                    ),
+                                  ),
                                 ),
-                            pageBuilder: (_, _, _) => NeoTheme(
-                              glassEnabled: glass,
-                              child: const ButtonsPage(),
+                              ),
                             ),
-                          ),
-                        ),
+                        ],
                       ),
                     ),
                   ),

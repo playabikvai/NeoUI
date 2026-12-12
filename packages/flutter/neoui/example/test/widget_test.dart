@@ -5,6 +5,44 @@ import 'package:neoui_gallery/main.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  testWidgets('event controls update the preview and reset', (tester) async {
+    await tester.pumpWidget(const Gallery());
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Controls'));
+    await tester.tap(
+      find.ancestor(
+        of: find.text('Controls'),
+        matching: find.byType(NeoButton),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final stepper = tester.getRect(find.byType(NeoStepper));
+    await tester.tapAt(stepper.centerRight - const Offset(16, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Guests · 3'), findsOneWidget);
+    await tester.tap(find.text('Never'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Weekly').last);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Repeat: Weekly'), findsOneWidget);
+    await tester.tap(find.text('Event color'));
+    await tester.pumpAndSettle();
+    expect(find.text('Spectrum'), findsWidgets);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(NeoSwitch));
+    await tester.pumpAndSettle();
+    expect(find.byType(NeoSlider), findsNothing);
+    await tester.tap(
+      find.ancestor(
+        of: find.text('Reset event'),
+        matching: find.byType(NeoButton),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(NeoSlider), findsOneWidget);
+    expect(find.text('Guests · 2'), findsOneWidget);
+  });
   testWidgets(
     'button gallery opens on demand and responds to style, size and group actions',
     (tester) async {
@@ -24,6 +62,23 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.byType(NeoGlassButtonGroup), findsOneWidget);
+      final heart = find.ancestor(
+        of: find.byIcon(Icons.favorite_border),
+        matching: find.byType(NeoButton),
+      );
+      final finger = await tester.startGesture(tester.getCenter(heart));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      final matrix = tester
+          .widget<Transform>(
+            find.descendant(of: heart, matching: find.byType(Transform)).first,
+          )
+          .transform;
+      expect(matrix.storage[0], greaterThan(1.1));
+      expect(matrix.storage[13], lessThan(0));
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.favorite), findsOneWidget);
       await tester.tap(
         find.ancestor(
           of: find.byIcon(Icons.unfold_more),

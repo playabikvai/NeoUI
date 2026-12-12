@@ -9,8 +9,10 @@ class ButtonMotion extends StatefulWidget {
     required this.child,
     required this.label,
     required this.activate,
+    this.buoyant = false,
   });
   final Widget child;
+  final bool buoyant;
   final String label;
   final VoidCallback? activate;
   @override
@@ -144,10 +146,22 @@ class _ButtonMotionState extends State<ButtonMotion>
                 final t = Curves.easeInOut.transform(light.value);
                 final wave = math.sin(phase.value * math.pi * 2) * direction;
                 final pulse = math.sin(t * math.pi);
-                return Transform.scale(
+                final sx =
+                    1 +
+                    (widget.buoyant ? .146 : .062) * t +
+                    .014 * t * wave +
+                    .016 * pulse;
+                final sy =
+                    1 + (widget.buoyant ? .16 : .075) * t - .023 * t * wave;
+                return Transform(
+                  alignment: Alignment.center,
                   transformHitTests: false,
-                  scaleX: 1 + .062 * t + .014 * t * wave + .016 * pulse,
-                  scaleY: 1 + .075 * t - .023 * t * wave,
+                  transform: Matrix4.diagonal3Values(sx, sy, 1)
+                    ..setTranslationRaw(
+                      0,
+                      widget.buoyant ? -4 * pulse - (2 + 1.6 * wave) * t : 0,
+                      0,
+                    ),
                   child: DecoratedBox(
                     position: DecorationPosition.foreground,
                     decoration: ShapeDecoration(

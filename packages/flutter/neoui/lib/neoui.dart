@@ -1,3 +1,4 @@
+import 'src/group_surface.dart';
 import 'src/button_motion.dart';
 
 import 'package:flutter/foundation.dart'
@@ -88,6 +89,19 @@ enum NeoButtonStyle {
 
 enum NeoButtonSize { mini, small, regular, large, extraLarge }
 
+/// For flat or gradient backgrounds that need no live backdrop sampling.
+class NeoButtonSurface extends InheritedWidget {
+  const NeoButtonSurface({super.key, required super.child});
+  @override
+  bool updateShouldNotify(NeoButtonSurface old) => false;
+}
+
+class _Joined extends InheritedWidget {
+  const _Joined({required super.child});
+  @override
+  bool updateShouldNotify(_Joined old) => false;
+}
+
 class NeoButton extends StatelessWidget {
   const NeoButton({
     super.key,
@@ -123,6 +137,7 @@ class NeoButton extends StatelessWidget {
     return ButtonMotion(
       label: label,
       activate: onPressed,
+      buoyant: style == NeoButtonStyle.clearGlass,
       child: _surface(context),
     );
   }
@@ -131,6 +146,19 @@ class NeoButton extends StatelessWidget {
     final enabled = onPressed != null;
     final accent = tint ?? Theme.of(context).colorScheme.primary;
     final height = const [28.0, 32.0, 38.0, 46.0, 54.0][size.index];
+    if (context.dependOnInheritedWidgetOfExactType<_Joined>() != null) {
+      return SizedBox(
+        width: height * 1.26,
+        height: height,
+        child: Icon(
+          icon,
+          size: height * .52,
+          color: !enabled
+              ? Colors.black38
+              : foregroundColor ?? tint ?? Colors.black,
+        ),
+      );
+    }
     final native =
         defaultTargetPlatform == TargetPlatform.iOS ||
         defaultTargetPlatform == TargetPlatform.macOS;
@@ -159,50 +187,94 @@ class NeoButton extends StatelessWidget {
               onPressed: onPressed,
             );
     }
-    if (_glass(context) && style == NeoButtonStyle.clearGlass) {
-      return Semantics(
-        button: true,
-        enabled: enabled,
-        label: label,
-        excludeSemantics: true,
-        onTap: onPressed,
-        child: Opacity(
-          opacity: enabled ? 1 : .45,
-          child: glass.LiquidGlass(
-            glass: glass.Glass.clear,
-            onPressed: onPressed,
-            child: Container(
-              height: height,
-              width: _only ? height : null,
-              padding: EdgeInsets.symmetric(
-                horizontal: _only ? 0 : height * .4,
+    final clear = style == NeoButtonStyle.clearGlass;
+    final prominent = style == NeoButtonStyle.prominentGlass;
+    final flat =
+        context.dependOnInheritedWidgetOfExactType<NeoButtonSurface>() != null;
+    if (_glass(context) &&
+        (clear || flat && (prominent || style == NeoButtonStyle.glass))) {
+      final fg =
+          foregroundColor ??
+          (prominent
+              ? Colors.white
+              : tint ?? Theme.of(context).colorScheme.onSurface);
+      final content = Container(
+        height: height,
+        width: _only ? height : null,
+        padding: EdgeInsets.symmetric(horizontal: _only ? 0 : height * .4),
+        alignment: _only ? Alignment.center : null,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (icon != null)
+              AnimatedSwitcher(
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 380),
+                transitionBuilder: (child, a) => ScaleTransition(
+                  scale: CurvedAnimation(
+                    parent: a,
+                    curve: Curves.elasticOut,
+                    reverseCurve: Curves.easeOut,
+                  ),
+                  child: child,
+                ),
+                child: Icon(
+                  icon,
+                  key: ValueKey(icon),
+                  color: fg,
+                  size: height * .51,
+                ),
               ),
-              alignment: _only ? Alignment.center : null,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (icon != null)
-                    Icon(
-                      icon,
-                      size: height * .5,
-                      color: foregroundColor ?? tint,
-                    ),
-                  if (!_only && icon != null) const SizedBox(width: 7),
-                  if (!_only)
-                    Text(
-                      label,
-                      style: TextStyle(
-                        color: foregroundColor ?? tint,
-                        fontSize: height * .41,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                ],
+            if (icon != null && !_only) const SizedBox(width: 7),
+            if (!_only)
+              Flexible(
+                child: Text(
+                  label,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: height * .4,
+                    color: fg,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
-            ),
-          ),
+          ],
         ),
+      );
+      final dark = Theme.of(context).brightness == Brightness.dark;
+      final fill = prominent
+          ? accent
+          : dark
+          ? const Color(0xffa4a4af)
+          : const Color(0xff848490);
+      return Opacity(
+        opacity: enabled ? 1 : .45,
+        child: flat
+            ? DecoratedBox(
+                decoration: ShapeDecoration(
+                  shape: const StadiumBorder(
+                    side: BorderSide(color: Color(0x70ffffff), width: .7),
+                  ),
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: clear
+                        ? const [
+                            Color(0x55ffffff),
+                            Color(0x15ffffff),
+                            Color(0x30ffffff),
+                          ]
+                        : [
+                            fill.withValues(alpha: prominent ? .86 : .22),
+                            fill.withValues(alpha: prominent ? 1 : .12),
+                          ],
+                  ),
+                ),
+                child: content,
+              )
+            : glass.LiquidGlass(glass: glass.Glass.clear, child: content),
       );
     }
     final kind = switch (style) {
@@ -274,6 +346,25 @@ class NeoGlassButtonGroup extends StatelessWidget {
   final double spacing, gap;
   @override
   Widget build(BuildContext context) {
+    if (_glass(context) &&
+        children.isNotEmpty &&
+        children.every(
+          (b) =>
+              b._only &&
+              b.size == children.first.size &&
+              b.style == NeoButtonStyle.glass,
+        )) {
+      return _Joined(
+        child: CustomPaint(
+          painter: GroupSurface(children.length, gap, spacing),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: gap,
+            children: children,
+          ),
+        ),
+      );
+    }
     final row = Row(
       mainAxisSize: MainAxisSize.min,
       spacing: gap,
@@ -298,6 +389,20 @@ Widget _bridge(BuildContext context, Widget child) => legacy.Theme(
 );
 
 class NeoSwitch extends StatelessWidget {
+  static Widget controlled({
+    Key? key,
+    required NeoSwitchController controller,
+    String? semanticLabel,
+  }) => ListenableBuilder(
+    key: key,
+    listenable: controller,
+    builder: (_, _) => NeoSwitch(
+      value: controller.value,
+      semanticLabel: semanticLabel,
+      onChanged: controller.enabled ? controller.setValue : null,
+    ),
+  );
+
   const NeoSwitch({
     super.key,
     required this.value,
@@ -332,6 +437,22 @@ class NeoSwitch extends StatelessWidget {
 }
 
 class NeoSlider extends StatelessWidget {
+  static Widget controlled({
+    Key? key,
+    required NeoSliderController controller,
+    String? semanticLabel,
+  }) => ListenableBuilder(
+    key: key,
+    listenable: controller,
+    builder: (_, _) => NeoSlider(
+      value: controller.value,
+      min: controller.min,
+      max: controller.max,
+      semanticLabel: semanticLabel,
+      onChanged: controller.enabled ? controller.setValue : null,
+    ),
+  );
+
   const NeoSlider({
     super.key,
     required this.value,
@@ -406,5 +527,173 @@ class NeoSegmentedControl extends StatelessWidget {
         onValueChanged: onChanged,
       ),
     );
+  }
+}
+
+class NeoSliderController extends ChangeNotifier {
+  NeoSliderController({double value = 0, double min = 0, double max = 1})
+    : _min = min,
+      _max = max,
+      _value = value {
+    if (!min.isFinite ||
+        !max.isFinite ||
+        min >= max ||
+        !value.isFinite ||
+        value < min ||
+        value > max)
+      throw ArgumentError('Invalid slider range or value');
+  }
+  double _min, _max, _value;
+  bool _enabled = true;
+  double get min => _min;
+  double get max => _max;
+  double get value => _value;
+  bool get enabled => _enabled;
+  void setEnabled(bool next) {
+    if (next == _enabled) return;
+    _enabled = next;
+    notifyListeners();
+  }
+
+  void setValue(double next) {
+    if (!next.isFinite) throw ArgumentError.value(next);
+    final v = next.clamp(min, max);
+    if (v == value) return;
+    _value = v;
+    notifyListeners();
+  }
+
+  void setRange({required double min, required double max}) {
+    if (!min.isFinite || !max.isFinite || min >= max)
+      throw ArgumentError('Invalid range');
+    _min = min;
+    _max = max;
+    _value = value.clamp(min, max);
+    notifyListeners();
+  }
+}
+
+class NeoSwitchController extends ChangeNotifier {
+  NeoSwitchController({bool value = false}) : _value = value;
+  bool _value, _enabled = true;
+  bool get value => _value;
+  bool get enabled => _enabled;
+  void setValue(bool next) {
+    if (next == value) return;
+    _value = next;
+    notifyListeners();
+  }
+
+  void toggle() => setValue(!value);
+  void setEnabled(bool next) {
+    if (next == enabled) return;
+    _enabled = next;
+    notifyListeners();
+  }
+}
+
+bool get _apple =>
+    defaultTargetPlatform == TargetPlatform.iOS ||
+    defaultTargetPlatform == TargetPlatform.macOS;
+
+class NeoStepper extends StatelessWidget {
+  const NeoStepper({
+    super.key,
+    required this.value,
+    required this.onChanged,
+    this.min = 0,
+    this.max = 100,
+    this.step = 1,
+  }) : assert(min < max && step > 0 && value >= min && value <= max);
+  final double value, min, max, step;
+  final ValueChanged<double>? onChanged;
+  @override
+  Widget build(BuildContext context) => _apple
+      ? cn.CNStepper(
+          value: value,
+          min: min,
+          max: max,
+          step: step,
+          enabled: onChanged != null,
+          onChanged: (v) => onChanged?.call(v),
+        )
+      : glass.GlassStepper(
+          value: value,
+          min: min,
+          max: max,
+          step: step,
+          onChanged: onChanged,
+        );
+}
+
+class NeoColorWell extends StatelessWidget {
+  const NeoColorWell({
+    super.key,
+    required this.color,
+    required this.onChanged,
+    this.label = 'Color',
+    this.supportsAlpha = true,
+  });
+  final Color color;
+  final ValueChanged<Color>? onChanged;
+  final String label;
+  final bool supportsAlpha;
+  @override
+  Widget build(BuildContext context) => _apple
+      ? Row(
+          children: [
+            Expanded(child: Text(label)),
+            cn.CNColorWell(
+              title: label,
+              color: color,
+              supportsAlpha: supportsAlpha,
+              enabled: onChanged != null,
+              onChanged: (v) => onChanged?.call(v),
+            ),
+          ],
+        )
+      : glass.GlassColorPicker(
+          label: Text(label),
+          value: color,
+          supportsOpacity: supportsAlpha,
+          onChanged: onChanged,
+        );
+}
+
+class NeoPopUpButton<T extends Object> extends StatelessWidget {
+  const NeoPopUpButton({
+    super.key,
+    required this.items,
+    required this.value,
+    required this.onChanged,
+    this.semanticLabel,
+  });
+  final Map<T, String> items;
+  final T value;
+  final ValueChanged<T>? onChanged;
+  final String? semanticLabel;
+  @override
+  Widget build(BuildContext context) {
+    assert(items.containsKey(value));
+    return _apple
+        ? cn.CNPopUpButton<T>(
+            items: [
+              for (final e in items.entries)
+                cn.CNPopUpButtonItem<T>(value: e.key, label: e.value),
+            ],
+            value: value,
+            enabled: onChanged != null,
+            semanticLabel: semanticLabel,
+            onChanged: (v) => onChanged?.call(v),
+          )
+        : glass.GlassPicker<T>(
+            items: [
+              for (final e in items.entries)
+                glass.GlassPickerItem<T>(value: e.key, label: e.value),
+            ],
+            selected: value,
+            onChanged: onChanged,
+            semanticLabel: semanticLabel,
+          );
   }
 }
