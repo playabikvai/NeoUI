@@ -1,3 +1,4 @@
+<p align="center"><img src="images/NeoUI.png" width="180" alt="نشان پروژهٔ NeoUI"></p>
 <h1 align="center">NeoUI</h1>
 <p align="center" dir="rtl"><strong>جلوه‌های شیشه‌ای سازگار با دستگاه و کنترل‌های دسترس‌پذیر برای موبایل، وب و دسکتاپ</strong></p>
 <p align="center"><a href="README.md">English</a> · فارسی · <a href="LICENSE">MIT</a></p>
