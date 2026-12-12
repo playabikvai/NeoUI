@@ -11,6 +11,46 @@ NeoUI is an open-source project that brings existing UI libraries together under
 
 Consider a navigation bar over a scrolling photo. On a capable device, its glass surface could refract the image. Elsewhere it could use a simple blur. When someone requests reduced transparency, the bar should become opaque. The labels, focus order and actions should stay consistent throughout.
 
+## Planned components
+
+Names are provisional. Platform availability will be documented after testing.
+
+### Navigation & layout
+
+<!-- ![Navigation & layout](images/navigation.gif) -->
+
+<p dir="ltr"><code>NeoTabBar</code> · <code>NeoTabBarNative</code> · <code>NeoSidebar</code> · <code>NeoTabRail</code> · <code>NeoTabScaffold</code> · <code>NeoToolbar</code> · <code>NeoPageControl</code></p>
+
+### Buttons & controls
+
+<!-- ![Buttons & controls](images/controls.gif) -->
+
+<p dir="ltr"><code>NeoButton</code> · <code>NeoButton.icon</code> · <code>NeoGlassButtonGroup</code> · <code>NeoSlider</code> · <code>NeoSliderController</code> · <code>NeoSwitch</code> · <code>NeoSwitchController</code> · <code>NeoSegmentedControl</code> · <code>NeoStepper</code> · <code>NeoColorWell</code> · <code>NeoPopUpButton</code> · <code>NeoIcon</code></p>
+
+### Menus & interactions
+
+<!-- ![Menus & interactions](images/menus.gif) -->
+
+<p dir="ltr"><code>NeoPopupMenuButton</code> · <code>NeoPopupMenuButton.icon</code> · <code>NeoActionSheet</code> · <code>NeoAlert</code> · <code>NeoContextMenu</code> · <code>NeoPopover</code> · <code>NeoToast</code></p>
+
+### Glass & presentation
+
+<!-- ![Glass & presentation](images/glass.gif) -->
+
+<p dir="ltr"><code>NeoLiquidGlassContainer</code> · <code>NeoGlassCard</code> · <code>NeoFloatingIsland</code> · <code>NeoBottomSheet</code> · <code>NeoNativeSheet</code></p>
+
+### Search & indicators
+
+<!-- ![Search & indicators](images/search.gif) -->
+
+<p dir="ltr"><code>NeoSearchBar</code> · <code>NeoSearchBarController</code> · <code>NeoProgressIndicator</code> · <code>NeoGauge</code> · <code>NeoDatePicker</code> · <code>NeoScrollEdgeEffect</code></p>
+
+### System integration & accessibility
+
+<!-- ![System integration & accessibility](images/accessibility.gif) -->
+
+<p dir="ltr"><code>NeoTabBarRouteObserver</code> · <code>NeoAccessibility</code></p>
+
 ## First milestone proposal
 
 Start with a small Flutter gallery on Android. A single screen should make it easy to compare the same controls under different rendering conditions.

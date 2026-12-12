@@ -13,6 +13,46 @@
 
 برای نمونه، نوار پیمایشی را تصور کنید که تصویر زیر آن با حرکت صفحه جابه‌جا می‌شود. در دستگاه‌های توانمند، سطح شیشه‌ای نوار می‌تواند تصویر را بشکند. در دستگاه‌های دیگر، محو کردن پس‌زمینه کافی است. اگر کاربر کاهش شفافیت را انتخاب کند، نوار باید کاملاً مات شود. در هر سه حالت، برچسب‌ها، ترتیب فوکوس و عملکرد دکمه‌ها باید یکسان بمانند.
 
+## اجزای برنامه‌ریزی‌شده
+
+نام‌ها پیشنهادی‌اند. پشتیبانی هر پلتفرم را پس از آزمون اعلام می‌کنیم.
+
+### ناوبری و چیدمان
+
+<!-- ![ناوبری و چیدمان](images/navigation.gif) -->
+
+<p dir="ltr"><code>NeoTabBar</code> · <code>NeoTabBarNative</code> · <code>NeoSidebar</code> · <code>NeoTabRail</code> · <code>NeoTabScaffold</code> · <code>NeoToolbar</code> · <code>NeoPageControl</code></p>
+
+### دکمه‌ها و کنترل‌ها
+
+<!-- ![دکمه‌ها و کنترل‌ها](images/controls.gif) -->
+
+<p dir="ltr"><code>NeoButton</code> · <code>NeoButton.icon</code> · <code>NeoGlassButtonGroup</code> · <code>NeoSlider</code> · <code>NeoSliderController</code> · <code>NeoSwitch</code> · <code>NeoSwitchController</code> · <code>NeoSegmentedControl</code> · <code>NeoStepper</code> · <code>NeoColorWell</code> · <code>NeoPopUpButton</code> · <code>NeoIcon</code></p>
+
+### منوها و تعامل‌ها
+
+<!-- ![منوها و تعامل‌ها](images/menus.gif) -->
+
+<p dir="ltr"><code>NeoPopupMenuButton</code> · <code>NeoPopupMenuButton.icon</code> · <code>NeoActionSheet</code> · <code>NeoAlert</code> · <code>NeoContextMenu</code> · <code>NeoPopover</code> · <code>NeoToast</code></p>
+
+### سطوح شیشه‌ای و پنل‌ها
+
+<!-- ![سطوح شیشه‌ای و پنل‌ها](images/glass.gif) -->
+
+<p dir="ltr"><code>NeoLiquidGlassContainer</code> · <code>NeoGlassCard</code> · <code>NeoFloatingIsland</code> · <code>NeoBottomSheet</code> · <code>NeoNativeSheet</code></p>
+
+### جست‌وجو و نشانگرها
+
+<!-- ![جست‌وجو و نشانگرها](images/search.gif) -->
+
+<p dir="ltr"><code>NeoSearchBar</code> · <code>NeoSearchBarController</code> · <code>NeoProgressIndicator</code> · <code>NeoGauge</code> · <code>NeoDatePicker</code> · <code>NeoScrollEdgeEffect</code></p>
+
+### یکپارچگی با سیستم و دسترس‌پذیری
+
+<!-- ![یکپارچگی با سیستم و دسترس‌پذیری](images/accessibility.gif) -->
+
+<p dir="ltr"><code>NeoTabBarRouteObserver</code> · <code>NeoAccessibility</code></p>
+
 ## پیشنهاد برای نخستین مرحلهٔ ساخت
 
 پیشنهاد می‌کنیم با یک گالری کوچک فلاتر روی اندروید شروع کنیم تا بتوان رفتار کنترل‌ها را در حالت‌های مختلف نمایش، روی یک صفحه مقایسه کرد.
