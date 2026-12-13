@@ -14,11 +14,10 @@ class _ControlsState extends State<ControlsPage> {
   final minutes = NeoSliderController(min: 0, max: 60, value: 15);
   double guests = 2;
   int cycle = 0;
-  final backdrop = SnapshotController();
+
   final color = ValueNotifier(colors);
   @override
   void dispose() {
-    backdrop.dispose();
     color.dispose();
     minutes.dispose();
     reminder.dispose();
@@ -59,9 +58,7 @@ class _ControlsState extends State<ControlsPage> {
     ),
   );
   @override
-  Widget build(BuildContext context) => SnapshotWidget(
-    controller: backdrop,
-    mode: SnapshotMode.permissive,
+  Widget build(BuildContext context) => NeoColorBackdrop(
     child: Scaffold(
       appBar: AppBar(title: const Text('Controls')),
       body: Center(
@@ -96,9 +93,6 @@ class _ControlsState extends State<ControlsPage> {
                       valueListenable: color,
                       builder: (_, current, _) => NeoColorWell(
                         label: 'Event color',
-                        onPanelVisibility: (visible) {
-                          if (mounted) backdrop.allowSnapshotting = visible;
-                        },
                         color: current,
                         onChanged: (v) => color.value = v,
                       ),

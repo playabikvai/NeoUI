@@ -7,7 +7,7 @@ import 'package:neoui_gallery/main.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  testWidgets('Navigation shares the selected tab and keeps scroll positions', (
+  testWidgets('Navigation keeps stacks and separates the bar studio', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(360, 780);
@@ -29,6 +29,10 @@ void main() {
     final list = find.byKey(const PageStorageKey('Explore'));
     await tester.drag(list, const Offset(0, -170));
     await tester.pumpAndSettle();
+    expect(tester.widget<NeoTabBar>(bar).minimized, isTrue);
+    await tester.drag(list, const Offset(0, 55));
+    await tester.pumpAndSettle();
+    expect(tester.widget<NeoTabBar>(bar).minimized, isFalse);
     final y = tester.getTopLeft(find.text('Iris')).dy;
     Future<void> select(int index) async {
       final rect = tester.getRect(bar);
@@ -42,12 +46,35 @@ void main() {
     await select(1);
     await select(0);
     expect(tester.getTopLeft(find.text('Iris')).dy, closeTo(y, 1));
+    await tester.tap(find.text('Iris'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tap Explore again to return'), findsOneWidget);
+    await select(1);
+    await tester.tap(find.text('Sunrise'));
+    await tester.pumpAndSettle();
+    await select(0);
+    expect(find.text('Tap Explore again to return'), findsOneWidget);
+    await select(0);
+    expect(find.text('Tap Explore again to return'), findsNothing);
+    await select(1);
+    expect(find.text('Tap Day again to return'), findsOneWidget);
     await select(2);
     await tester.tap(find.text('Tab bar'));
     await tester.pumpAndSettle();
     expect(find.byType(NeoTabScaffold), findsNothing);
-    expect(tester.widget<NeoTabBar>(bar).selectedIndex, 2);
+    expect(tester.widget<NeoTabBar>(bar).selectedIndex, 0);
+    expect(find.text('Tab bar studio'), findsOneWidget);
     await select(1);
+    expect(find.textContaining('Selections: 1'), findsOneWidget);
+    await tester.tap(find.text('5'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<NeoTabBar>(bar).items.length, 5);
+    await tester.tap(find.byType(NeoSwitch).first);
+    await tester.pumpAndSettle();
+    expect(tester.widget<NeoTabBar>(bar).items.first.showLabel, isFalse);
+    await tester.tap(find.text('Reset'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<NeoTabBar>(bar).items.length, 3);
     expect(tester.takeException(), isNull);
   });
   testWidgets(

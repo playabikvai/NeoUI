@@ -13,6 +13,7 @@ class GlassTabItem {
     required this.icon,
     this.selectedIcon,
     required this.label,
+    this.showLabel = true,
     this.badge,
     this.badgeColor,
     this.selectedColor,
@@ -32,6 +33,7 @@ class GlassTabItem {
 
   /// Shown under the icon, and read by screen readers.
   final String label;
+  final bool showLabel;
 
   /// A badge at the icon's top trailing corner, as `UITabBarItem.badgeValue`:
   /// a count or a short word. None when null.

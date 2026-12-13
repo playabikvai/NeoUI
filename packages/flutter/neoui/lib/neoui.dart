@@ -2,6 +2,7 @@ import 'package:liquidum/liquidum.dart' as liquid;
 
 import 'src/stepper.dart';
 import 'src/presentations.dart';
+export 'src/presentations.dart' show NeoColorBackdrop;
 
 import 'src/button_motion.dart';
 

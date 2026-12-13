@@ -55,6 +55,7 @@ Future<T?> showGlassSheet<T>({
   Brightness? brightness,
   bool floatingGlass = false,
   Widget? floatingSurface,
+  ValueChanged<Rect>? onSurfaceRect,
   List<GlassSheetDetent> detents = const <GlassSheetDetent>[
     GlassSheetDetent.medium,
     GlassSheetDetent.large,
@@ -68,6 +69,7 @@ Future<T?> showGlassSheet<T>({
       brightness: brightness,
       floatingGlass: floatingGlass,
       floatingSurface: floatingSurface,
+      onSurfaceRect: onSurfaceRect,
       detents: detents,
       themes: InheritedTheme.capture(from: context, to: navigator.context),
     ),
@@ -115,6 +117,7 @@ class _GlassSheetRoute<T> extends PopupRoute<T> {
     this.brightness,
     required this.floatingGlass,
     this.floatingSurface,
+    this.onSurfaceRect,
     required this.detents,
     required this.themes,
   });
@@ -123,6 +126,7 @@ class _GlassSheetRoute<T> extends PopupRoute<T> {
   final Brightness? brightness;
   final bool floatingGlass;
   final Widget? floatingSurface;
+  final ValueChanged<Rect>? onSurfaceRect;
   final List<GlassSheetDetent> detents;
   final CapturedThemes themes;
 
@@ -434,6 +438,7 @@ class _GlassSheetState extends State<_GlassSheet>
       width: place.width * swell,
       height: place.height * swell,
     );
+    widget.route.onSurfaceRect?.call(visual);
     final double k = visual.width / screen.width;
     final double bottomRadius = widget.route.floatingGlass
         ? _SheetMetrics.topRadius

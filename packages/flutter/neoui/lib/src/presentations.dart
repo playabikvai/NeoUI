@@ -13,6 +13,14 @@ import 'package:adaptive_liquid_glass/src/color_picker/color_swatch_dot.dart';
 
 import 'color_panel.dart';
 
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart'
+    show PaintingContext, PaintingContextCallback;
+import 'package:adaptive_liquid_glass/src/degraded/degraded_look.dart';
+import 'package:adaptive_liquid_glass/src/core/glass_constants.dart';
+import 'package:adaptive_liquid_glass/src/core/shape_border.dart';
+
 import 'package:adaptive_liquid_glass/adaptive_liquid_glass.dart' as ag;
 import 'package:adaptive_liquid_glass/src/layer/glass_layer.dart';
 import 'package:adaptive_liquid_glass/src/sheet/sheet_metrics.dart';
@@ -44,6 +52,18 @@ class ColorControl extends StatelessWidget {
     while (context.mounted) {
       ModalRoute<dynamic>? sheetRoute;
       final safeBottom = MediaQuery.viewPaddingOf(context).bottom;
+      final frost = context
+          .findAncestorStateOfType<_ColorBackdropState>()
+          ?.painter;
+      final look = DegradedLook.of(
+        ag.Glass.regular,
+        GlassConstants.standard,
+        Theme.of(context).brightness,
+      );
+      final border = sizeIndependentBorder(
+        ag.GlassShape.rect(SheetMetrics.cornerRadius),
+      );
+      frost?.open(look.blurSigma);
       onPanelVisibility?.call(true);
       bool? sample;
       try {
@@ -51,20 +71,28 @@ class ColorControl extends StatelessWidget {
           floatingGlass: true,
           // Liquidum moves the panel. Only its stationary material uses
           // the dev.19 adaptive sheet surface (insets are already applied).
-          floatingSurface: GlassLayerOptOut(
-            child: ag.LiquidGlassTheme(
-              data: ag.LiquidGlassTheme.of(context)
-                  .copyWith(androidShaderBudget: 0),
-              child: ag.GlassGroup(
-                mode: ag.GlassRenderMode.shader,
-                child: ag.LiquidGlass(
-                  mode: ag.GlassRenderMode.shader,
-                  shape: ag.GlassShape.rect(SheetMetrics.cornerRadius),
-                  child: const SizedBox.expand(),
+          onSurfaceRect: frost?.move,
+          floatingSurface: frost != null
+              ? DecoratedBox(
+                  decoration: ShapeDecoration(
+                    shape: border.copyWith(side: look.rim),
+                    color: look.fill,
+                  ),
+                )
+              : GlassLayerOptOut(
+                  child: ag.LiquidGlassTheme(
+                    data: ag.LiquidGlassTheme.of(context)
+                        .copyWith(androidShaderBudget: 0),
+                    child: ag.GlassGroup(
+                      mode: ag.GlassRenderMode.shader,
+                      child: ag.LiquidGlass(
+                        mode: ag.GlassRenderMode.shader,
+                        shape: ag.GlassShape.rect(SheetMetrics.cornerRadius),
+                        child: const SizedBox.expand(),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-            ),
-          ),
           context: context,
           brightness: Theme.of(context).brightness,
           detents: [
@@ -116,6 +144,7 @@ class ColorControl extends StatelessWidget {
         );
         await sheetRoute?.completed;
       } finally {
+        frost?.close();
         if (context.mounted) onPanelVisibility?.call(false);
       }
       // Keep the obscured gallery stationary during continuous colour edits.
@@ -283,5 +312,125 @@ class _PackagePickerState<T extends Object> extends State<PackagePicker<T>> {
       sourceContent: const SizedBox.shrink(),
       child: label,
     );
+  }
+}
+
+/// Wrap a full-screen, static picker host to share one blur across sheet frames.
+class NeoColorBackdrop extends StatefulWidget {
+  const NeoColorBackdrop({super.key, required this.child});
+  final Widget child;
+  @override
+  State<NeoColorBackdrop> createState() => _ColorBackdropState();
+}
+
+class _ColorBackdropState extends State<NeoColorBackdrop> {
+  final painter = _FrozenFrost();
+  @override
+  Widget build(BuildContext context) => SnapshotWidget(
+    autoresize: true,
+    controller: painter.controller,
+    mode: SnapshotMode.permissive,
+    painter: painter,
+    child: widget.child,
+  );
+  @override
+  void dispose() {
+    painter.dispose();
+    super.dispose();
+  }
+}
+
+class _FrozenFrost extends SnapshotPainter {
+  final controller = SnapshotController();
+  Rect rect = Rect.zero;
+  ui.Image? blurred, source;
+  double sigma = 0;
+  bool disposed = false;
+  void open(double blur) {
+    sigma = blur;
+    controller.allowSnapshotting = true;
+  }
+
+  void move(Rect area) {
+    if (disposed || area == rect) return;
+    rect = area;
+    notifyListeners();
+  }
+
+  void close() {
+    if (disposed) return;
+    controller.allowSnapshotting = false;
+    blurred?.dispose();
+    blurred = null;
+    source = null;
+    rect = Rect.zero;
+  }
+
+  @override
+  void dispose() {
+    close();
+    disposed = true;
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  bool shouldRepaint(covariant _FrozenFrost oldPainter) => this != oldPainter;
+  @override
+  void paint(
+    PaintingContext context,
+    Offset offset,
+    Size size,
+    PaintingContextCallback painter,
+  ) => painter(context, offset);
+  @override
+  void paintSnapshot(
+    PaintingContext context,
+    Offset offset,
+    Size size,
+    ui.Image image,
+    Size sourceSize,
+    double pixelRatio,
+  ) {
+    final canvas = context.canvas;
+    final full = Offset.zero & sourceSize;
+    final dst = offset & size;
+    canvas.drawImageRect(image, full, dst, Paint());
+    if (rect.isEmpty || !rect.overlaps(Offset.zero & size)) return;
+    // Low-frequency frost only needs half a sample per logical point.
+    if (!identical(image, source)) {
+      blurred?.dispose();
+      final recorder = ui.PictureRecorder();
+      final target = Offset.zero & (size * .5);
+      Canvas(recorder).drawImageRect(
+        image,
+        full,
+        target,
+        Paint()
+          ..filterQuality = FilterQuality.medium
+          ..imageFilter = ui.ImageFilter.blur(
+            sigmaX: sigma * .5,
+            sigmaY: sigma * .5,
+            tileMode: TileMode.clamp,
+          ),
+      );
+      final picture = recorder.endRecording();
+      blurred = picture.toImageSync(target.width.ceil(), target.height.ceil());
+      picture.dispose();
+      source = image;
+    }
+    final area = rect.shift(offset);
+    final radius = SheetMetrics.cornerRadius * area.width / size.width;
+    canvas.save();
+    canvas.clipRSuperellipse(
+      RSuperellipse.fromRectAndRadius(area, Radius.circular(radius)),
+    );
+    canvas.drawImageRect(
+      blurred!,
+      Offset.zero & (size * .5),
+      dst,
+      Paint()..filterQuality = FilterQuality.low,
+    );
+    canvas.restore();
   }
 }

@@ -119,7 +119,7 @@ class TabContent extends StatelessWidget {
               ),
             ),
           ),
-        if (drawLabel)
+        if (drawLabel && item.showLabel)
           LayoutId(
             id: _Part.label,
             child: Text(
