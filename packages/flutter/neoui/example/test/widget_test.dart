@@ -7,6 +7,61 @@ import 'package:neoui_gallery/main.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  testWidgets(
+    'one preview surface survives rapid style changes and scrolling',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(const Gallery());
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Buttons'));
+      await tester.tap(
+        find.ancestor(
+          of: find.text('Buttons'),
+          matching: find.byType(NeoButton),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final preview = find.byKey(const ValueKey('button-preview'));
+      final demo = find.descendant(
+        of: preview,
+        matching: find.byType(NeoButton),
+      );
+      for (final style in [
+        NeoButtonStyle.prominentGlass,
+        NeoButtonStyle.clearGlass,
+        NeoButtonStyle.glass,
+      ]) {
+        final item = find
+            .byWidgetPredicate(
+              (w) => w is NeoButton && w.style == style && w.icon == null,
+            )
+            .last;
+        await tester.ensureVisible(item);
+        await tester.pump();
+        await tester.tap(item);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 35));
+        expect(demo, findsOneWidget);
+        expect(tester.widget<NeoButton>(demo).style, style);
+      }
+      await tester.fling(
+        find.byType(ListView).last,
+        const Offset(0, 500),
+        1400,
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(preview);
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: demo, matching: find.byType(liquid.GlassButton)),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('event controls update the preview and reset', (tester) async {
     await tester.pumpWidget(const Gallery());
     await tester.pumpAndSettle();
@@ -87,8 +142,17 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(tester.widget<NeoSlider>(slider).value, 15);
+    final triggerRect = tester.getRect(find.text('Never'));
     await tester.tap(find.text('Never'));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 32));
+    final platter = find
+        .ancestor(of: find.text('Weekly'), matching: find.byType(liquid.Glass))
+        .first;
+    final opening = tester.getRect(platter);
+    expect(opening.width, greaterThan(opening.height));
+    expect(opening.overlaps(triggerRect), isTrue);
+
     await tester.pump(const Duration(milliseconds: 120));
     expect(tester.binding.hasScheduledFrame, isTrue);
     await tester.pumpAndSettle();
@@ -152,6 +216,14 @@ void main() {
     expect(find.text('Spectrum'), findsWidgets);
     final title = find.text('Event color').last;
     final top = tester.getTopLeft(title);
+    final add = find.bySemanticsLabel('Add to saved colours');
+    expect(add, findsOneWidget);
+    expect(
+      tester.getRect(add).right,
+      lessThan(
+        tester.view.physicalSize.width / tester.view.devicePixelRatio - 8,
+      ),
+    );
     final swatch = find.byKey(const ValueKey('current-colour'));
     await tester.ensureVisible(swatch);
     await tester.pumpAndSettle();

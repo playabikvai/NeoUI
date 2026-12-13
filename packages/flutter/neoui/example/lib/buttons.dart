@@ -367,27 +367,33 @@ class _TestCardState extends State<_TestCard> {
                         overGradient: true,
                         child: ValueListenableBuilder(
                           valueListenable: widget.selected,
-                          builder: (_, style, _) => AnimatedSwitcher(
-                            duration: duration,
-                            child: NeoButton(
-                              key: ValueKey(style),
-                              style: style,
-                              label: _ButtonsPageState.names[style.index],
-                              size: widget.scale,
-                              foregroundColor:
-                                  style == NeoButtonStyle.plain ||
-                                      style == NeoButtonStyle.glass ||
-                                      style == NeoButtonStyle.clearGlass
-                                  ? Colors.white
-                                  : null,
-                              tint: style == NeoButtonStyle.prominentGlass
-                                  ? const Color(0xff178afa)
-                                  : null,
-                              onPressed: widget.enabled
-                                  ? () => widget.onTap(style)
-                                  : null,
-                            ),
-                          ),
+                          builder: (_, style, _) =>
+                              TweenAnimationBuilder<double>(
+                                key: ValueKey(style),
+                                duration: duration,
+                                tween: Tween(begin: .94, end: 1),
+                                curve: Curves.easeOutBack,
+                                builder: (_, scale, child) =>
+                                    Transform.scale(scale: scale, child: child),
+                                child: NeoButton(
+                                  key: ValueKey(style),
+                                  style: style,
+                                  label: _ButtonsPageState.names[style.index],
+                                  size: widget.scale,
+                                  foregroundColor:
+                                      style == NeoButtonStyle.plain ||
+                                          style == NeoButtonStyle.glass ||
+                                          style == NeoButtonStyle.clearGlass
+                                      ? Colors.white
+                                      : null,
+                                  tint: style == NeoButtonStyle.prominentGlass
+                                      ? const Color(0xff178afa)
+                                      : null,
+                                  onPressed: widget.enabled
+                                      ? () => widget.onTap(style)
+                                      : null,
+                                ),
+                              ),
                         ),
                       ),
                     ),

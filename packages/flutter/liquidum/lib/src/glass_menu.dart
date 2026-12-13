@@ -278,6 +278,7 @@ GlobalKey<_GlassMenuOverlayState> _showGlassMenu({
   Widget? preview,
   Brightness? brightness,
   bool plainSource = false,
+  ValueChanged<double>? onProgress,
   VoidCallback? reopen,
   bool pressing = false,
   Rect? source,
@@ -316,6 +317,7 @@ GlobalKey<_GlassMenuOverlayState> _showGlassMenu({
         child: _GlassMenuOverlay(
           key: key,
           plainSource: plainSource,
+          onProgress: onProgress,
           reopen: reopen,
           source: local,
           items: items,
@@ -348,6 +350,7 @@ class _GlassMenuOverlay extends StatefulWidget {
   const _GlassMenuOverlay({
     super.key,
     required this.plainSource,
+    this.onProgress,
     this.reopen,
     required this.source,
     required this.items,
@@ -361,6 +364,7 @@ class _GlassMenuOverlay extends StatefulWidget {
   });
 
   final bool plainSource;
+  final ValueChanged<double>? onProgress;
   final VoidCallback? reopen;
   final Rect source;
 
@@ -733,6 +737,7 @@ class _GlassMenuOverlayState extends State<_GlassMenuOverlay>
         : (elapsed - _last!).inMicroseconds / 1e6;
     _last = elapsed;
     _progress.step(dt);
+    widget.onProgress?.call(_progress.value.clamp(0.0, 1.0));
     _narrow.step(dt);
     _y.step(dt);
     _subSpring.step(dt);
@@ -864,23 +869,42 @@ class _GlassMenuOverlayState extends State<_GlassMenuOverlay>
     // The menu: from a circle half the source's height across, at the
     // source's center, to its place; its height from its width's to its
     // own, its corners from round to 34pt.
-    final double k0 = (s.height / 2) / _MenuMetrics.width;
+    // A text picker grows from the label bounds, never a detached dot.
+    final plain = widget.plainSource;
+    final double k0 = (plain ? s.width : s.height / 2) / _MenuMetrics.width;
     final double km = k0 + (1 - k0) * p;
     final double bh = ui.lerpDouble(_MenuMetrics.width, menu.height, p)!;
     // Round until about halfway, then its own corners (UIKit's blob stays
     // a circle longer than a linear change of the corners).
     final double pc = p.clamp(0.0, 1.0);
-    final double radius =
-        km *
-        ui.lerpDouble(_MenuMetrics.width / 2, _MenuMetrics.radius, pc * pc)!;
+    final double radius = plain
+        ? ui.lerpDouble(9, _MenuMetrics.radius, pc)!
+        : km *
+              ui.lerpDouble(
+                _MenuMetrics.width / 2,
+                _MenuMetrics.radius,
+                pc * pc,
+              )!;
     // Under an open submenu the menu recedes to 0.97 from its top corner
     // and dims.
     final double q = _sub == null ? 0 : _subSpring.value;
     final double recede = 1 - 0.03 * q;
     final Rect morphRect = Rect.fromCenter(
-      center: Offset(ui.lerpDouble(o.center.dx, menu.center.dx, p)!, _y.value),
+      center: Offset(
+        ui.lerpDouble(o.center.dx, menu.center.dx, p)!,
+        plain
+            ? ui.lerpDouble(
+                ui.lerpDouble(s.center.dy, menu.center.dy, p)!,
+                _y.value,
+                pc * pc,
+              )!
+            : _y.value,
+      ),
       width: math.max(_MenuMetrics.width * km, 0),
-      height: math.max(bh * km, 0),
+      height: math.max(
+        plain ? ui.lerpDouble(s.height, menu.height, p)! : bh * km,
+        0,
+      ),
     );
     final Rect menuRect = Rect.fromLTWH(
       morphRect.left,
@@ -1130,66 +1154,77 @@ class _GlassMenuOverlayState extends State<_GlassMenuOverlay>
     final double p = _progress.value;
     return Positioned.fromRect(
       rect: menuRect,
-      child: Glass._fed(
-        _feed,
-        radius: radius,
-        brightness: null,
-        interactive: !_closing,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(radius),
-          child: OverflowBox(
-            alignment: Alignment.topCenter,
-            maxWidth: double.infinity,
-            maxHeight: double.infinity,
-            child: Transform.scale(
-              scale: scale,
+      child: GlassPresence(
+        amount: AlwaysStoppedAnimation(
+          widget.plainSource
+              ? const Interval(
+                  .06,
+                  .37,
+                  curve: Curves.easeInOut,
+                ).transform(shown)
+              : 1,
+        ),
+        child: Glass._fed(
+          _feed,
+          radius: radius,
+          brightness: null,
+          interactive: !_closing,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(radius),
+            child: OverflowBox(
               alignment: Alignment.topCenter,
-              child: _blurred(
-                shown,
-                SizedBox(
-                  width: _MenuMetrics.width,
-                  height: menu.height,
-                  child: _sub != null
-                      ? GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: _closeSub,
-                          child: Opacity(
-                            opacity: 1 - 0.55 * q.clamp(0.0, 1.0),
-                            child: IgnorePointer(
-                              child: _GlassMenuList(
-                                groups: _groups,
-                                tiles: _tiles,
-                                dark: dark,
-                                hidden: _sub,
-                                highlight: null,
-                                onHighlight: (_) {},
-                                onChoose: (_) {},
-                              ),
-                            ),
-                          ),
-                        )
-                      : IgnorePointer(
-                          ignoring: _closing || p < 0.5,
-                          child:
-                              widget.plainSource &&
-                                  _groups.length == 1 &&
-                                  _tiles.isEmpty
-                              ? _SlidingChoices(
-                                  items: _groups.single,
-                                  dark: dark,
-                                  highlight: _highlight,
-                                  onChoose: _choose,
-                                )
-                              : _GlassMenuList(
+              maxWidth: double.infinity,
+              maxHeight: double.infinity,
+              child: Transform.scale(
+                scale: scale,
+                alignment: Alignment.topCenter,
+                child: _blurred(
+                  shown,
+                  SizedBox(
+                    width: _MenuMetrics.width,
+                    height: menu.height,
+                    child: _sub != null
+                        ? GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: _closeSub,
+                            child: Opacity(
+                              opacity: 1 - 0.55 * q.clamp(0.0, 1.0),
+                              child: IgnorePointer(
+                                child: _GlassMenuList(
                                   groups: _groups,
                                   tiles: _tiles,
                                   dark: dark,
-                                  highlight: _highlight,
-                                  onHighlight: (GlassMenuItem? item) =>
-                                      setState(() => _highlight = item),
-                                  onChoose: _choose,
+                                  hidden: _sub,
+                                  highlight: null,
+                                  onHighlight: (_) {},
+                                  onChoose: (_) {},
                                 ),
-                        ),
+                              ),
+                            ),
+                          )
+                        : IgnorePointer(
+                            ignoring: _closing || p < 0.5,
+                            child:
+                                widget.plainSource &&
+                                    _groups.length == 1 &&
+                                    _tiles.isEmpty
+                                ? _SlidingChoices(
+                                    items: _groups.single,
+                                    dark: dark,
+                                    highlight: _highlight,
+                                    onChoose: _choose,
+                                  )
+                                : _GlassMenuList(
+                                    groups: _groups,
+                                    tiles: _tiles,
+                                    dark: dark,
+                                    highlight: _highlight,
+                                    onHighlight: (GlassMenuItem? item) =>
+                                        setState(() => _highlight = item),
+                                    onChoose: _choose,
+                                  ),
+                          ),
+                  ),
                 ),
               ),
             ),
@@ -1330,7 +1365,9 @@ class _GlassMenuOverlayState extends State<_GlassMenuOverlay>
   // the menu closes, the blur deepens at once (it is gone by the time the
   // platter has shrunk a tenth).
   Widget _blurred(double shown, Widget child) {
-    final double sigma = _closing
+    final double sigma = widget.plainSource
+        ? 5 * (1 - shown)
+        : _closing
         ? _MorphSprings.closeBlur * math.min(1, (1 - shown) * 10)
         : _MorphSprings.blur * (1 - shown);
     Widget out = child;
@@ -1840,6 +1877,8 @@ class _GlassMenuAnchorState extends State<GlassMenuAnchor> {
     return box is RenderBox ? box.globalToLocal(global) : global;
   }
 
+  // Fade the actual trigger, so selection changes never flash an old label.
+  final _labelOpacity = ValueNotifier<double>(1);
   LocalHistoryEntry? _history;
   void _dismiss() {
     final key = _menu;
@@ -1855,6 +1894,7 @@ class _GlassMenuAnchorState extends State<GlassMenuAnchor> {
 
   @override
   void dispose() {
+    _labelOpacity.dispose();
     final history = _history;
     if (history != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => history.remove());
@@ -1884,6 +1924,18 @@ class _GlassMenuAnchorState extends State<GlassMenuAnchor> {
     setState(() {
       _menu = _showGlassMenu(
         plainSource: widget.plainSource,
+        onProgress: widget.plainSource
+            ? (progress) {
+                if (mounted)
+                  _labelOpacity.value =
+                      1 -
+                      const Interval(
+                        .06,
+                        .37,
+                        curve: Curves.easeInOut,
+                      ).transform(progress);
+              }
+            : null,
         reopen: _open,
         brightness: widget.brightness,
         context: context,
@@ -1891,6 +1943,7 @@ class _GlassMenuAnchorState extends State<GlassMenuAnchor> {
         sourceContent: widget.sourceContent,
         onClosed: () {
           _menu = null;
+          if (mounted) _labelOpacity.value = 1;
           _history?.remove();
           if (mounted) setState(() {});
         },
@@ -1952,7 +2005,14 @@ class _GlassMenuAnchorState extends State<GlassMenuAnchor> {
     final bool open = _menu != null;
     Widget child = _GlassHiddenScope(
       hidden: open || _GlassHiddenScope.above(context),
-      child: _Hidden(hidden: open, child: widget.child),
+      child: widget.plainSource
+          ? ValueListenableBuilder<double>(
+              valueListenable: _labelOpacity,
+              child: widget.child,
+              builder: (_, alpha, child) =>
+                  Opacity(opacity: alpha, child: child),
+            )
+          : _Hidden(hidden: open, child: widget.child),
     );
     if (widget.longPress) {
       // A long press wins over the child's tap; its moves and lift go to

@@ -39,6 +39,7 @@ class ColorControl extends StatelessWidget {
       ModalRoute<dynamic>? sheetRoute;
       final safeBottom = MediaQuery.viewPaddingOf(context).bottom;
       final sample = await liquid.showGlassSheet<bool>(
+        floatingGlass: true,
         context: context,
         brightness: Theme.of(context).brightness,
         detents: [
@@ -250,9 +251,7 @@ class _PackagePickerState<T extends Object> extends State<PackagePicker<T>> {
             },
           ),
       ],
-      sourceContent: ExcludeSemantics(
-        child: FittedBox(fit: BoxFit.scaleDown, child: label),
-      ),
+      sourceContent: const SizedBox.shrink(),
       child: label,
     );
   }

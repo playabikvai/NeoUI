@@ -558,15 +558,17 @@ class _GlassPasses {
       ..ensureVisualUpdate();
   }
 
-  void clear() {
+  void clear({bool keepLocalBlur = false}) {
     _leaveSiblings();
     _avoid = null;
     _ownFrost.layer = null;
     _anchor.layer = null;
     _frostClip.layer = null;
     _removeSlot();
-    _plainClip.layer = null;
-    _plainFilter.layer = null;
+    if (!keepLocalBlur) {
+      _plainClip.layer = null;
+      _plainFilter.layer = null;
+    }
     _frostHeavy.layer = null;
     _frostLight.layer = null;
     _glassClip.layer = null;
@@ -744,7 +746,7 @@ class _GlassPasses {
     bool alone = true,
   }) {
     final ui.FragmentProgram? program = Glass._program.program;
-    if (shapes.isEmpty || program == null) {
+    if (shapes.isEmpty) {
       clear();
       return const <_RenderGlassLabel>{};
     }
@@ -764,7 +766,48 @@ class _GlassPasses {
     }
 
     final Rect bounds = boundsOf(shapes);
-    if (!ShaderProgram.filtersSupported) {
+    // The Android shader filter samples screen coordinates. A retained
+    // scrolling group or an opacity layer can have a different origin.
+    // Paint small button groups in local coordinates throughout their lives.
+    if (!overlay &&
+        defaultTargetPlatform == TargetPlatform.android &&
+        shapes.every((shape) => shape.box != null && shape.height <= 64)) {
+      final blur = shapes.length == 1 && shapes.first.tint == null;
+      clear(keepLocalBlur: blur);
+      if (blur) {
+        final shape = shapes.single;
+        final capsule = Path()
+          ..addRRect(
+            RRect.fromRectAndRadius(
+              shape.rect.shift(offset),
+              Radius.circular(shape.radius),
+            ),
+          );
+        _plainClip.layer = context.pushClipPath(
+          true,
+          Offset.zero,
+          bounds,
+          capsule,
+          (context, _) {
+            final layer = _plainFilter.layer ??= BackdropFilterLayer();
+            final sigma = style == GlassStyle.clear ? 1.5 : 4.0;
+            layer.filter = ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma);
+            context.pushLayer(layer, _paintNothing, Offset.zero);
+          },
+          oldLayer: _plainClip.layer,
+        );
+      }
+      _localButtons(
+        context.canvas,
+        offset,
+        shapes,
+        appearance.isDark,
+        style,
+        spacing,
+      );
+      return const <_RenderGlassLabel>{};
+    }
+    if (program == null || !ShaderProgram.filtersSupported) {
       _paintPlain(context, offset, owner, shapes, bounds, appearance);
       return const <_RenderGlassLabel>{};
     }
@@ -1255,6 +1298,145 @@ class _GlassPasses {
   }
 
   // Without shader filters: a plain frost in each shape.
+  // One contour for a row of joining buttons. Keep the centre line
+  // continuous and stroke only the outer edge, including during a press.
+  void _localButtons(
+    Canvas canvas,
+    Offset offset,
+    List<_GlassShape> shapes,
+    bool dark,
+    GlassStyle style,
+    double spacing,
+  ) {
+    final sorted = shapes.toList()
+      ..sort((a, b) => a.rect.left.compareTo(b.rect.left));
+    final clearGlass = style == GlassStyle.clear;
+    canvas.save();
+    canvas.translate(offset.dx, offset.dy);
+    Path? outline;
+    Rect? previous;
+    Color? tint;
+    void paint() {
+      final path = outline!;
+      final rect = path.getBounds();
+      final base =
+          tint ?? (dark ? const Color(0xff4b4b50) : const Color(0xfff6f6fa));
+      final alpha = tint != null
+          ? 1.0
+          : clearGlass
+          ? .38
+          : .72;
+      canvas.drawShadow(path, const Color(0x45000000), 3, true);
+      canvas.drawPath(
+        path,
+        Paint()
+          ..shader = ui.Gradient.linear(
+            rect.topCenter,
+            rect.bottomCenter,
+            [
+              Color.lerp(
+                base,
+                const Color(0xffffffff),
+                tint == null ? .23 : .1,
+              )!.withValues(alpha: alpha),
+              base.withValues(alpha: alpha * .95),
+              base.withValues(alpha: alpha),
+              Color.lerp(
+                base,
+                const Color(0xffffffff),
+                .12,
+              )!.withValues(alpha: alpha),
+            ],
+            const [0, .15, .74, 1],
+          ),
+      );
+      canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = .85
+          ..shader = ui.Gradient.linear(
+            rect.topLeft,
+            rect.bottomRight,
+            [
+              const Color(0xafffffff),
+              dark ? const Color(0x29ffffff) : const Color(0x24000000),
+              const Color(0x15ffffff),
+              const Color(0x8cffffff),
+            ],
+            const [0, .32, .68, 1],
+          ),
+      );
+    }
+
+    for (final shape in sorted) {
+      final r = shape.rect;
+      final a = previous;
+      final gap = a == null ? double.infinity : r.left - a.right;
+      final pill = Path()
+        ..addRRect(RRect.fromRectAndRadius(r, Radius.circular(shape.radius)));
+      if (a != null &&
+          spacing > 0 &&
+          gap < spacing &&
+          shape.tint == tint &&
+          (a.center.dy - r.center.dy).abs() < 6) {
+        final half = math.min(a.height, r.height) / 2;
+        final mid = (a.right + r.left) / 2;
+        final waist = half * .62 * (1 - gap / spacing).clamp(0, 1);
+        final cy = (a.center.dy + r.center.dy) / 2;
+        final x = a.right - half, z = r.left + half;
+        final neck = Path()
+          ..moveTo(x, a.top)
+          ..cubicTo(
+            mid - half * .42,
+            a.top,
+            mid - half * .42,
+            cy - waist,
+            mid,
+            cy - waist,
+          )
+          ..cubicTo(
+            mid + half * .42,
+            cy - waist,
+            mid + half * .42,
+            r.top,
+            z,
+            r.top,
+          )
+          ..lineTo(z, r.bottom)
+          ..cubicTo(
+            mid + half * .42,
+            r.bottom,
+            mid + half * .42,
+            cy + waist,
+            mid,
+            cy + waist,
+          )
+          ..cubicTo(
+            mid - half * .42,
+            cy + waist,
+            mid - half * .42,
+            a.bottom,
+            x,
+            a.bottom,
+          )
+          ..close();
+        outline = Path.combine(
+          PathOperation.union,
+          Path.combine(PathOperation.union, outline!, neck),
+          pill,
+        );
+      } else {
+        if (outline != null) paint();
+        outline = pill;
+        tint = shape.tint;
+      }
+      previous = r;
+    }
+    if (outline != null) paint();
+    canvas.restore();
+  }
+
   void _paintPlain(
     PaintingContext context,
     Offset offset,

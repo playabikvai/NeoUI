@@ -50,7 +50,7 @@ enum _Page { grid, spectrum, sliders }
 /// a "+" that saves it; [onEyedropper] adds UIKit's eyedropper.
 class GlassColorPickerPanel extends StatefulWidget {
   static const _headerHeight = 78.0;
-  static const extraHeight = _headerHeight - ColorPickerMetrics.segmentTop + 2;
+  static const extraHeight = _headerHeight - ColorPickerMetrics.segmentTop + 10;
 
   /// Creates the panel.
   const GlassColorPickerPanel({
@@ -218,29 +218,45 @@ class _GlassColorPickerPanelState extends State<GlassColorPickerPanel> {
     }
   }
 
-  Widget _savedRow(List<Color> saved) => SavedColorsRow(
-    colors: saved,
-    savedLabel: widget.savedColorLabel,
-    addLabel: widget.addColorLabel,
-    deleteLabel: widget.deleteColorLabel,
-    onPick: (c) => _set(
-      hsv: HSVColor.fromColor(c.withValues(alpha: 1)),
-      alpha: widget.supportsOpacity ? c.a : null,
-    ),
-    onAdd: () {
-      final color = _color;
-      _editSaved((colors) => [...colors, color]);
-    },
-    onRemove: (i) {
-      final color = saved[i];
-      _editSaved((colors) {
-        // The storage read or another picker may have changed the row since
-        // its context menu opened. Remove that colour, never an unrelated index.
-        final index = colors.indexOf(color);
-        final next = [...colors];
-        if (index >= 0) next.removeAt(index);
-        return next;
-      });
+  // Fit five presets and the add control even at compact phone widths.
+  // Extra saved colours keep the package's horizontal scrolling.
+  Widget _savedRow(List<Color> saved) => LayoutBuilder(
+    builder: (_, bounds) {
+      const preferred =
+          ColorPickerMetrics.savedPitch * 5 + ColorPickerMetrics.savedSwatch;
+      final width = math.max(bounds.maxWidth, preferred);
+      return FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: AlignmentDirectional.topStart,
+        child: SizedBox(
+          width: width,
+          child: SavedColorsRow(
+            colors: saved,
+            savedLabel: widget.savedColorLabel,
+            addLabel: widget.addColorLabel,
+            deleteLabel: widget.deleteColorLabel,
+            onPick: (c) => _set(
+              hsv: HSVColor.fromColor(c.withValues(alpha: 1)),
+              alpha: widget.supportsOpacity ? c.a : null,
+            ),
+            onAdd: () {
+              final color = _color;
+              _editSaved((colors) => [...colors, color]);
+            },
+            onRemove: (i) {
+              final color = saved[i];
+              _editSaved((colors) {
+                // The storage read or another picker may have changed the row since
+                // its context menu opened. Remove that colour, never an unrelated index.
+                final index = colors.indexOf(color);
+                final next = [...colors];
+                if (index >= 0) next.removeAt(index);
+                return next;
+              });
+            },
+          ),
+        ),
+      );
     },
   );
 
@@ -351,144 +367,166 @@ class _GlassColorPickerPanelState extends State<GlassColorPickerPanel> {
           ),
         ),
         Flexible(
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // The grid sits 1 pt further out than the rest, as UIKit's.
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: ColorPickerMetrics.gridInset,
-                  ),
-                  // At least the measured page; a wider sheet's grid (UIKit's
-                  // cell aspect) is taller, and every page takes its size.
-                  child: LayoutBuilder(
-                    builder: (_, bounds) {
-                      final gridHeight =
-                          bounds.maxWidth /
-                          ColorPickerMetrics.gridColumns *
-                          ColorPickerMetrics.gridRows /
-                          ColorPickerMetrics.gridCellAspect;
-                      return ConstrainedBox(
-                        constraints: BoxConstraints(
-                          minHeight: math.max(
-                            gridHeight,
-                            ColorPickerMetrics.pageHeight,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 9),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(26),
+                color:
+                    MediaQuery.platformBrightnessOf(context) == Brightness.dark
+                    ? const Color(0x12ffffff)
+                    : const Color(0x37ffffff),
+              ),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.only(top: 7),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // The grid sits 1 pt further out than the rest, as UIKit's.
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: ColorPickerMetrics.gridInset - 9,
+                      ),
+                      // At least the measured page; a wider sheet's grid (UIKit's
+                      // cell aspect) is taller, and every page takes its size.
+                      child: LayoutBuilder(
+                        builder: (_, bounds) {
+                          final gridHeight =
+                              bounds.maxWidth /
+                              ColorPickerMetrics.gridColumns *
+                              ColorPickerMetrics.gridRows /
+                              ColorPickerMetrics.gridCellAspect;
+                          return ConstrainedBox(
+                            constraints: BoxConstraints(
+                              minHeight: math.max(
+                                gridHeight,
+                                ColorPickerMetrics.pageHeight,
+                              ),
+                            ),
+                            child: AnimatedSwitcher(
+                              duration: _motion,
+                              layoutBuilder: (current, old) => Stack(
+                                alignment: Alignment.center,
+                                children: [
+                                  for (final child in old)
+                                    IgnorePointer(child: child),
+                                  ?current,
+                                ],
+                              ),
+                              child: KeyedSubtree(
+                                key: ValueKey(_page),
+                                child: switch (_page) {
+                                  _Page.grid => _presets,
+                                  _Page.spectrum => _inset(_spectrum()),
+                                  _Page.sliders => _inset(_sliders(context)),
+                                },
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: ColorPickerMetrics.padding - 9,
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (widget.supportsOpacity) ...[
+                            const SizedBox(
+                              height: ColorPickerMetrics.opacityGap,
+                            ),
+                            _caption(context, widget.opacityLabel),
+                            _sliderRow(
+                              _animatedChannel(
+                                (shown) => ColorChannelSlider(
+                                  value: shown.a,
+                                  checkerboard: true,
+                                  colors: [
+                                    shown.withValues(alpha: 0),
+                                    shown.withValues(alpha: 1),
+                                  ],
+                                  thumbColor: shown,
+                                  semanticLabel: widget.opacityLabel,
+                                  onChanged: (a) => _set(alpha: a),
+                                ),
+                              ),
+                              ColorValueField(
+                                text: '${(_alpha * 100).round()}%',
+                                width: ColorPickerMetrics.fieldWidth,
+                                semanticLabel: widget.opacityLabel,
+                                inputFormatters: [
+                                  FilteringTextInputFormatter.allow(
+                                    RegExp('[0-9%]'),
+                                  ),
+                                  LengthLimitingTextInputFormatter(4),
+                                ],
+                                onChanged: (t) {
+                                  final v = int.tryParse(t.replaceAll('%', ''));
+                                  if (v != null)
+                                    _set(alpha: v.clamp(0, 100) / 100);
+                                },
+                              ),
+                            ),
+                          ],
+                          const SizedBox(
+                            height: ColorPickerMetrics.separatorGap,
                           ),
-                        ),
-                        child: AnimatedSwitcher(
-                          duration: _motion,
-                          layoutBuilder: (current, old) => Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              for (final child in old)
-                                IgnorePointer(child: child),
-                              ?current,
-                            ],
-                          ),
-                          child: KeyedSubtree(
-                            key: ValueKey(_page),
-                            child: switch (_page) {
-                              _Page.grid => _presets,
-                              _Page.spectrum => _inset(_spectrum()),
-                              _Page.sliders => _inset(_sliders(context)),
-                            },
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: ColorPickerMetrics.padding,
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (widget.supportsOpacity) ...[
-                        const SizedBox(height: ColorPickerMetrics.opacityGap),
-                        _caption(context, widget.opacityLabel),
-                        _sliderRow(
-                          _animatedChannel(
-                            (shown) => ColorChannelSlider(
-                              value: shown.a,
-                              checkerboard: true,
-                              colors: [
-                                shown.withValues(alpha: 0),
-                                shown.withValues(alpha: 1),
-                              ],
-                              thumbColor: shown,
-                              semanticLabel: widget.opacityLabel,
-                              onChanged: (a) => _set(alpha: a),
+                          Container(
+                            height: 1 / 3,
+                            color: CupertinoDynamicColor.resolve(
+                              GlassColors.colorPickerSeparator,
+                              context,
                             ),
                           ),
-                          ColorValueField(
-                            text: '${(_alpha * 100).round()}%',
-                            width: ColorPickerMetrics.fieldWidth,
-                            semanticLabel: widget.opacityLabel,
-                            inputFormatters: [
-                              FilteringTextInputFormatter.allow(
-                                RegExp('[0-9%]'),
-                              ),
-                              LengthLimitingTextInputFormatter(4),
-                            ],
-                            onChanged: (t) {
-                              final v = int.tryParse(t.replaceAll('%', ''));
-                              if (v != null) _set(alpha: v.clamp(0, 100) / 100);
-                            },
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: ColorPickerMetrics.separatorGap),
-                      Container(
-                        height: 1 / 3,
-                        color: CupertinoDynamicColor.resolve(
-                          GlassColors.colorPickerSeparator,
-                          context,
-                        ),
-                      ),
-                      const SizedBox(height: ColorPickerMetrics.swatchGap),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          ExcludeSemantics(
-                            child: ClipRRect(
-                              key: const ValueKey('current-colour'),
-                              borderRadius: BorderRadius.circular(
-                                ColorPickerMetrics.swatchRadius,
-                              ),
-                              child: CustomPaint(
-                                painter: const CheckerboardPainter(),
-                                child: SizedBox.square(
-                                  dimension: ColorPickerMetrics.swatch,
-                                  child: AnimatedContainer(
-                                    duration: _motion,
-                                    color: _color,
+                          const SizedBox(height: ColorPickerMetrics.swatchGap),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              ExcludeSemantics(
+                                child: ClipRRect(
+                                  key: const ValueKey('current-colour'),
+                                  borderRadius: BorderRadius.circular(
+                                    ColorPickerMetrics.swatchRadius,
+                                  ),
+                                  child: CustomPaint(
+                                    painter: const CheckerboardPainter(),
+                                    child: SizedBox.square(
+                                      dimension: ColorPickerMetrics.swatch,
+                                      child: AnimatedContainer(
+                                        duration: _motion,
+                                        color: _color,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
+                              const SizedBox(
+                                width: ColorPickerMetrics.savedStart,
+                              ),
+                              Expanded(
+                                child: _saved != null
+                                    ? _savedRow(_saved!)
+                                    : ValueListenableBuilder<List<Color>>(
+                                        valueListenable: SavedColors.shared,
+                                        builder: (context, saved, _) =>
+                                            _savedRow(saved),
+                                      ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(width: ColorPickerMetrics.savedStart),
-                          Expanded(
-                            child: _saved != null
-                                ? _savedRow(_saved!)
-                                : ValueListenableBuilder<List<Color>>(
-                                    valueListenable: SavedColors.shared,
-                                    builder: (context, saved, _) =>
-                                        _savedRow(saved),
-                                  ),
+                          const SizedBox(
+                            height: ColorPickerMetrics.bottomPadding,
                           ),
                         ],
                       ),
-                      const SizedBox(height: ColorPickerMetrics.bottomPadding),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),

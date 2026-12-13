@@ -11,7 +11,12 @@ import 'package:flutter/cupertino.dart'
         CupertinoTextField,
         CupertinoTextSelectionToolbarButton;
 import 'package:flutter/foundation.dart'
-    show ValueListenable, listEquals, visibleForTesting;
+    show
+        ValueListenable,
+        listEquals,
+        visibleForTesting,
+        defaultTargetPlatform,
+        TargetPlatform;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';

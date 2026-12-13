@@ -53,6 +53,7 @@ Future<T?> showGlassSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
   Brightness? brightness,
+  bool floatingGlass = false,
   List<GlassSheetDetent> detents = const <GlassSheetDetent>[
     GlassSheetDetent.medium,
     GlassSheetDetent.large,
@@ -64,6 +65,7 @@ Future<T?> showGlassSheet<T>({
     _GlassSheetRoute<T>(
       builder: builder,
       brightness: brightness,
+      floatingGlass: floatingGlass,
       detents: detents,
       themes: InheritedTheme.capture(from: context, to: navigator.context),
     ),
@@ -109,12 +111,14 @@ class _GlassSheetRoute<T> extends PopupRoute<T> {
   _GlassSheetRoute({
     required this.builder,
     this.brightness,
+    required this.floatingGlass,
     required this.detents,
     required this.themes,
   });
 
   final WidgetBuilder builder;
   final Brightness? brightness;
+  final bool floatingGlass;
   final List<GlassSheetDetent> detents;
   final CapturedThemes themes;
 
@@ -240,7 +244,9 @@ class _GlassSheetState extends State<_GlassSheet>
     }
     final _SheetGeometry? g = _geometry;
     if (g != null && !_dismissing) {
-      _fill.target = _height(g) > g.opaqueAbove ? 1 : 0;
+      _fill.target = !widget.route.floatingGlass && _height(g) > g.opaqueAbove
+          ? 1
+          : 0;
     }
     if (_extent.isSettled && _dragRaw == null) {
       _extent.snap(_extent.target);
@@ -385,7 +391,9 @@ class _GlassSheetState extends State<_GlassSheet>
       _extent
         ..snap(0)
         ..target = g.extents.first;
-      _fill.snap(g.extents.first > g.opaqueAbove ? 1 : 0);
+      _fill.snap(
+        !widget.route.floatingGlass && g.extents.first > g.opaqueAbove ? 1 : 0,
+      );
       _wake();
     }
     final bool dark =
@@ -393,7 +401,9 @@ class _GlassSheetState extends State<_GlassSheet>
 
     final double e = _extent.value;
     final double height = _height(g);
-    final double scale = g.scaleAt(height);
+    final double scale = widget.route.floatingGlass
+        ? 1 - 2 * _SheetMetrics.inset / screen.width
+        : g.scaleAt(height);
     final double inset = (1 - scale) * screen.width / 2;
     // Presenting or dismissing, how far in it is; dragged, how far it is
     // from its lowest detent to gone.
@@ -421,11 +431,13 @@ class _GlassSheetState extends State<_GlassSheet>
       height: place.height * swell,
     );
     final double k = visual.width / screen.width;
-    final double bottomRadius = math.min(
-      _SheetMetrics.screenRadius,
-      _SheetMetrics.screenRadius -
-          _SheetMetrics.bottomRadiusFall * (1 - height / g.large),
-    );
+    final double bottomRadius = widget.route.floatingGlass
+        ? _SheetMetrics.topRadius
+        : math.min(
+            _SheetMetrics.screenRadius,
+            _SheetMetrics.screenRadius -
+                _SheetMetrics.bottomRadiusFall * (1 - height / g.large),
+          );
     final BorderRadius corners = BorderRadius.vertical(
       top: const Radius.circular(_SheetMetrics.topRadius),
       bottom: Radius.circular(bottomRadius),
@@ -443,6 +455,28 @@ class _GlassSheetState extends State<_GlassSheet>
               radius: _SheetMetrics.topRadius,
               bottomRadius: bottomRadius,
               child: const SizedBox.expand(),
+            ),
+          if (widget.route.floatingGlass)
+            DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: corners,
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: dark
+                      ? const [
+                          Color(0x28ffffff),
+                          Color(0x0dffffff),
+                          Color(0x13000000),
+                        ]
+                      : const [
+                          Color(0x38ffffff),
+                          Color(0x14ffffff),
+                          Color(0x11ffffff),
+                        ],
+                ),
+                border: Border.all(color: const Color(0x38ffffff), width: .75),
+              ),
             ),
           if (fill > 0)
             Opacity(
