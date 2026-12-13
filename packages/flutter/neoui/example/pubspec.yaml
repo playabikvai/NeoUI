@@ -1,5 +1,5 @@
 name: neoui_gallery
-version: 0.1.0-dev.24+24
+version: 0.1.0-dev.25+25
 publish_to: none
 environment:
   sdk: ^3.13.0
@@ -11,6 +11,7 @@ dependencies:
   neoui:
     path: ..
   material_ui: ^1.11.1
+  cupertino_ui: ^1.1.8
   firebase_core: ^5.2.0
 dev_dependencies:
   flutter_test:

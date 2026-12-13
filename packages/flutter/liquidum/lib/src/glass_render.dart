@@ -779,7 +779,11 @@ class _GlassPasses {
         node = node.parent
       ) {
         if (node is RenderOpacity && node.opacity < 1 ||
-            node is RenderAnimatedOpacity && node.opacity.value < 1)
+            node is RenderAnimatedOpacity &&
+                node.opacity.value < 1 &&
+                (owner.owner?.rootNode is! RenderView ||
+                    node.paintBounds.size !=
+                        (owner.owner!.rootNode! as RenderView).size))
           return true;
       }
       return false;
@@ -911,7 +915,7 @@ class _GlassPasses {
           optics.inner,
           optics.innerHeight,
           spacing * k,
-          appearance.refraction,
+          appearance.refraction * edge,
         )
         ..frost.set(optics.frostDepth, optics.lightSigma, optics.frostRamp, 0)
         ..face.set(face.$1, face.$2, face.$3, face.$4)

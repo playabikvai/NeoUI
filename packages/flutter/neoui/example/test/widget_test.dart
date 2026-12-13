@@ -7,6 +7,49 @@ import 'package:neoui_gallery/main.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  testWidgets('Navigation shares the selected tab and keeps scroll positions', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const Gallery());
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Navigation'));
+    await tester.tap(
+      find.ancestor(
+        of: find.text('Navigation'),
+        matching: find.byType(NeoButton),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final bar = find.byType(NeoTabBar);
+    expect(find.byType(NeoTabScaffold), findsOneWidget);
+    expect(bar, findsOneWidget);
+    final list = find.byKey(const PageStorageKey('Explore'));
+    await tester.drag(list, const Offset(0, -170));
+    await tester.pumpAndSettle();
+    final y = tester.getTopLeft(find.text('Iris')).dy;
+    Future<void> select(int index) async {
+      final rect = tester.getRect(bar);
+      await tester.tapAt(
+        Offset(rect.left + rect.width * (index + .5) / 3, rect.center.dy),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.widget<NeoTabBar>(bar).selectedIndex, index);
+    }
+
+    await select(1);
+    await select(0);
+    expect(tester.getTopLeft(find.text('Iris')).dy, closeTo(y, 1));
+    await select(2);
+    await tester.tap(find.text('Tab bar'));
+    await tester.pumpAndSettle();
+    expect(find.byType(NeoTabScaffold), findsNothing);
+    expect(tester.widget<NeoTabBar>(bar).selectedIndex, 2);
+    await select(1);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets(
     'one preview surface survives rapid style changes and scrolling',
     (tester) async {
@@ -493,8 +536,14 @@ void main() {
       await tester.pumpAndSettle();
       await tester.drag(find.byType(ListView).last, const Offset(0, 580));
       await tester.pumpAndSettle();
+      final material = find.descendant(
+        of: sample,
+        matching: find.byType(liquid.GlassGroup),
+      );
+      final groupBefore = tester.element(material);
       await tester.tap(find.byType(NeoSwitch));
       await tester.pumpAndSettle();
+      expect(tester.element(material), same(groupBefore));
       expect(
         tester
             .widgetList<NeoButton>(find.byType(NeoButton))

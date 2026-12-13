@@ -26,6 +26,7 @@ abstract final class NeoCore {
     await Future.wait([
       glass.AdaptiveLiquidGlass.initialize(supportLiquidGlassOnAndroid: true),
       liquid.Glass.precache(),
+      liquid.GlassTabBar.precache(),
     ]);
   }
 }
@@ -175,6 +176,12 @@ class NeoButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final liveGlass =
+        !_apple &&
+        _glass(context) &&
+        (style == NeoButtonStyle.glass ||
+            style == NeoButtonStyle.clearGlass ||
+            style == NeoButtonStyle.prominentGlass);
     final surface = _surface(context);
     return ButtonMotion(
       label: label,
@@ -185,41 +192,43 @@ class NeoButton extends StatelessWidget {
           ? surface
           : _ButtonResize(
               size: size,
-              child: AnimatedSwitcher(
-                duration: MediaQuery.disableAnimationsOf(context)
-                    ? Duration.zero
-                    : const Duration(milliseconds: 180),
-                child: KeyedSubtree(
-                  key: ValueKey((onPressed != null, _glass(context))),
-                  child: onPressed != null
-                      ? surface
-                      : ColorFiltered(
-                          colorFilter: const ColorFilter.matrix([
-                            .2126,
-                            .7152,
-                            .0722,
-                            0,
-                            0,
-                            .2126,
-                            .7152,
-                            .0722,
-                            0,
-                            0,
-                            .2126,
-                            .7152,
-                            .0722,
-                            0,
-                            0,
-                            0,
-                            0,
-                            0,
-                            1,
-                            0,
-                          ]),
-                          child: surface,
-                        ),
-                ),
-              ),
+              child: liveGlass
+                  ? surface
+                  : AnimatedSwitcher(
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 180),
+                      child: KeyedSubtree(
+                        key: ValueKey((onPressed != null, _glass(context))),
+                        child: onPressed != null
+                            ? surface
+                            : ColorFiltered(
+                                colorFilter: const ColorFilter.matrix([
+                                  .2126,
+                                  .7152,
+                                  .0722,
+                                  0,
+                                  0,
+                                  .2126,
+                                  .7152,
+                                  .0722,
+                                  0,
+                                  0,
+                                  .2126,
+                                  .7152,
+                                  .0722,
+                                  0,
+                                  0,
+                                  0,
+                                  0,
+                                  0,
+                                  1,
+                                  0,
+                                ]),
+                                child: surface,
+                              ),
+                      ),
+                    ),
             ),
     );
   }
@@ -350,25 +359,30 @@ class NeoButton extends StatelessWidget {
           ],
         ),
       );
+      // Keep one shader and one group alive across enabled-state changes.
+      // Only fade the foreground. Liquidum supplies the disabled material.
       final button = liquid.GlassButton(
         label: label,
-        content: content,
+        content: AnimatedOpacity(
+          opacity: enabled ? 1 : .42,
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 180),
+          child: content,
+        ),
         onPressed: onPressed,
         style: clear ? liquid.GlassStyle.clear : liquid.GlassStyle.regular,
         prominent: prominent,
         tint: accent,
       );
-      return Opacity(
-        opacity: enabled ? 1 : .45,
-        child: joined
-            ? button
-            : liquid.GlassGroup(
-                brightness: foregroundColor == Colors.white
-                    ? Brightness.dark
-                    : Theme.of(context).brightness,
-                child: button,
-              ),
-      );
+      return joined
+          ? button
+          : liquid.GlassGroup(
+              brightness: foregroundColor == Colors.white
+                  ? Brightness.dark
+                  : Theme.of(context).brightness,
+              child: button,
+            );
     }
     final kind = switch (style) {
       NeoButtonStyle.plain => glass.GlassButtonStyle.plain,
@@ -721,11 +735,13 @@ class NeoColorWell extends StatelessWidget {
     required this.onChanged,
     this.label = 'Color',
     this.supportsAlpha = true,
+    this.onPanelVisibility,
   });
   final Color color;
   final ValueChanged<Color>? onChanged;
   final String label;
   final bool supportsAlpha;
+  final ValueChanged<bool>? onPanelVisibility;
   @override
   Widget build(BuildContext context) => _apple
       ? Row(
@@ -744,6 +760,7 @@ class NeoColorWell extends StatelessWidget {
           label: label,
           value: color,
           supportsOpacity: supportsAlpha,
+          onPanelVisibility: onPanelVisibility,
           onChanged: onChanged,
         );
 }
@@ -793,3 +810,10 @@ class NeoPopUpButton<T extends Object> extends StatelessWidget {
           );
   }
 }
+
+/// Liquidum's full tab APIs, including independent navigation stacks.
+typedef NeoTabBar = liquid.GlassTabBar;
+typedef NeoTabItem = liquid.GlassTabItem;
+typedef NeoTabScaffold = liquid.GlassTabScaffold;
+typedef NeoTab = liquid.GlassTab;
+typedef NeoTabController = liquid.GlassTabController;

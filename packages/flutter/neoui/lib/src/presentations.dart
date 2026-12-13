@@ -29,11 +29,13 @@ class ColorControl extends StatelessWidget {
     required this.label,
     required this.value,
     required this.supportsOpacity,
+    this.onPanelVisibility,
     required this.onChanged,
   });
   final String label;
   final Color value;
   final bool supportsOpacity;
+  final ValueChanged<bool>? onPanelVisibility;
   final ValueChanged<Color>? onChanged;
 
   Future<void> _show(BuildContext context) async {
@@ -42,79 +44,86 @@ class ColorControl extends StatelessWidget {
     while (context.mounted) {
       ModalRoute<dynamic>? sheetRoute;
       final safeBottom = MediaQuery.viewPaddingOf(context).bottom;
-      final sample = await liquid.showGlassSheet<bool>(
-        floatingGlass: true,
-        // Liquidum moves the panel. Only its stationary material uses
-        // the dev.19 adaptive sheet surface (insets are already applied).
-        floatingSurface: GlassLayerOptOut(
-          child: ag.LiquidGlassTheme(
-            data: ag.LiquidGlassTheme.of(context)
-                .copyWith(androidShaderBudget: 0),
-            child: ag.GlassGroup(
-              mode: ag.GlassRenderMode.shader,
-              child: ag.LiquidGlass(
+      onPanelVisibility?.call(true);
+      bool? sample;
+      try {
+        sample = await liquid.showGlassSheet<bool>(
+          floatingGlass: true,
+          // Liquidum moves the panel. Only its stationary material uses
+          // the dev.19 adaptive sheet surface (insets are already applied).
+          floatingSurface: GlassLayerOptOut(
+            child: ag.LiquidGlassTheme(
+              data: ag.LiquidGlassTheme.of(context)
+                  .copyWith(androidShaderBudget: 0),
+              child: ag.GlassGroup(
                 mode: ag.GlassRenderMode.shader,
-                shape: ag.GlassShape.rect(SheetMetrics.cornerRadius),
-                child: const SizedBox.expand(),
+                child: ag.LiquidGlass(
+                  mode: ag.GlassRenderMode.shader,
+                  shape: ag.GlassShape.rect(SheetMetrics.cornerRadius),
+                  child: const SizedBox.expand(),
+                ),
               ),
             ),
           ),
-        ),
-        context: context,
-        brightness: Theme.of(context).brightness,
-        detents: [
-          liquid.GlassSheetDetent.height(
-            ColorPickerMetrics.sheetHeight +
-                GlassColorPickerPanel.extraHeight -
-                (supportsOpacity ? 0 : ColorPickerMetrics.opacityBlock),
-          ),
-        ],
+          context: context,
+          brightness: Theme.of(context).brightness,
+          detents: [
+            liquid.GlassSheetDetent.height(
+              ColorPickerMetrics.sheetHeight +
+                  GlassColorPickerPanel.extraHeight -
+                  (supportsOpacity ? 0 : ColorPickerMetrics.opacityBlock),
+            ),
+          ],
 
-        builder: (sheet) {
-          sheetRoute = ModalRoute.of(sheet);
-          return RepaintBoundary(
-            child: Material(
-              type: MaterialType.transparency,
-              child: CupertinoTheme(
-                data: CupertinoThemeData(
-                  brightness: Theme.of(sheet).brightness,
-                  textTheme: CupertinoTextThemeData(
-                    textStyle: Theme.of(sheet).textTheme.bodyLarge!
-                        .copyWith(color: Theme.of(sheet).colorScheme.onSurface),
+          builder: (sheet) {
+            sheetRoute = ModalRoute.of(sheet);
+            return RepaintBoundary(
+              child: Material(
+                type: MaterialType.transparency,
+                child: CupertinoTheme(
+                  data: CupertinoThemeData(
+                    brightness: Theme.of(sheet).brightness,
+                    textTheme: CupertinoTextThemeData(
+                      textStyle: Theme.of(sheet).textTheme.bodyLarge!.copyWith(
+                        color: Theme.of(sheet).colorScheme.onSurface,
+                      ),
+                    ),
                   ),
-                ),
-                child: Padding(
-                  padding: EdgeInsets.only(bottom: safeBottom),
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 386),
-                      child: GlassColorPickerPanel(
-                        value: current,
-                        supportsOpacity: supportsOpacity,
-                        title: Text(label),
+                  child: Padding(
+                    padding: EdgeInsets.only(bottom: safeBottom),
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 386),
+                        child: GlassColorPickerPanel(
+                          value: current,
+                          supportsOpacity: supportsOpacity,
+                          title: Text(label),
 
-                        onChanged: (c) {
-                          current = c;
-                        },
-                        onClose: () => Navigator.pop(sheet),
-                        onEyedropper: () => Navigator.pop(sheet, true),
+                          onChanged: (c) {
+                            current = c;
+                          },
+                          onClose: () => Navigator.pop(sheet),
+                          onEyedropper: () => Navigator.pop(sheet, true),
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-          );
-        },
-      );
+            );
+          },
+        );
+        await sheetRoute?.completed;
+      } finally {
+        if (context.mounted) onPanelVisibility?.call(false);
+      }
       // Keep the obscured gallery stationary during continuous colour edits.
       if (context.mounted && current != published) {
         published = current;
         onChanged?.call(current);
       }
       if (sample != true) return;
-      await sheetRoute?.completed;
       if (!context.mounted) return;
       final picked = await pickColorFromApp(context);
       if (picked != null && context.mounted) {

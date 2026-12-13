@@ -1,4 +1,5 @@
 import 'controls.dart';
+import 'navigation.dart';
 import "buttons.dart";
 
 import "package:firebase_core/firebase_core.dart";
@@ -206,10 +207,18 @@ class _GalleryState extends State<Gallery> with SingleTickerProviderStateMixin {
                         spacing: 10,
                         runSpacing: 10,
                         children: [
-                          for (final buttons in [true, false])
+                          for (final section in [
+                            'Buttons',
+                            'Controls',
+                            'Navigation',
+                          ])
                             NeoButton(
-                              label: buttons ? 'Buttons' : 'Controls',
-                              icon: buttons ? Icons.widgets : Icons.tune,
+                              label: section,
+                              icon: switch (section) {
+                                'Buttons' => Icons.widgets,
+                                'Controls' => Icons.tune,
+                                _ => Icons.explore,
+                              },
                               style: NeoButtonStyle.prominentGlass,
                               onPressed: () => Navigator.of(context).push(
                                 PageRouteBuilder<void>(
@@ -224,7 +233,7 @@ class _GalleryState extends State<Gallery> with SingleTickerProviderStateMixin {
                                         opacity: a.drive(
                                           CurveTween(curve: Curves.easeInOut),
                                         ),
-                                        child: buttons
+                                        child: section == 'Buttons'
                                             ? _ExitFrame(
                                                 animation: a,
                                                 child: child,
@@ -234,9 +243,11 @@ class _GalleryState extends State<Gallery> with SingleTickerProviderStateMixin {
                                   pageBuilder: (_, _, _) => NeoTheme(
                                     glassEnabled: glass,
                                     child: NeoButtonSurface(
-                                      child: buttons
-                                          ? const ButtonsPage()
-                                          : const ControlsPage(),
+                                      child: switch (section) {
+                                        'Buttons' => const ButtonsPage(),
+                                        'Controls' => const ControlsPage(),
+                                        _ => NavigationPage(glass: glass),
+                                      },
                                     ),
                                   ),
                                 ),
