@@ -1549,8 +1549,11 @@ class _RenderGlassTabBar extends RenderBox
     final bool spans = natural == null || _hasSearch || _hasAccessory;
     size = constraints.constrain(Size(spans ? full : natural, top + row));
     final double platterWidth = _hasSearch
-        ? natural ?? math.max(size.width - row - _minimizedGap, 0)
-        : natural ?? size.width;
+        ? math.min(
+            natural ?? size.width,
+            math.max(size.width - row - _minimizedGap, 0.0),
+          )
+        : math.min(natural ?? size.width, size.width);
     final bool rtl = _textDirection == TextDirection.rtl;
     final double x = _hasSearch
         ? (rtl ? size.width - platterWidth : 0)
@@ -1800,6 +1803,18 @@ class _RenderGlassTabBar extends RenderBox
     if (!_drawsGlass || program == null) {
       _clearGlassLayers();
       _paintField(context.canvas, offset + _platterOrigin);
+      // The non-shader path must paint the same action it hit-tests.
+      if (_searchIcon case final RenderBox icon) {
+        final circle = _shapes().searchCircle.shift(offset);
+        context.canvas.drawOval(
+          circle,
+          Paint()
+            ..color = _contentDark
+                ? const Color(0xFF363638)
+                : const Color(0xFFF7F7FA),
+        );
+        context.paintChild(icon, circle.center - icon.size.center(Offset.zero));
+      }
       context.pushTransform(
         needsCompositing,
         offset + _platterOrigin,
@@ -2659,11 +2674,17 @@ class _RenderGlassTabBar extends RenderBox
             platter,
             Radius.circular(platter.shortestSide / 2),
           ),
-          Paint()..color = const Color(0xFFD6D6D6),
+          Paint()
+            ..color = _contentDark
+                ? const Color(0xFF29292D)
+                : const Color(0xFFD6D6D6),
         )
         ..drawRRect(
           RRect.fromRectAndRadius(lens, Radius.circular(lens.shortestSide / 2)),
-          Paint()..color = const Color(0xFFBDBDBD),
+          Paint()
+            ..color = _contentDark
+                ? const Color(0xFF434347)
+                : const Color(0xFFBDBDBD),
         );
       return;
     }

@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:adaptive_liquid_glass/adaptive_liquid_glass.dart'
     show GlassSegment;
 import 'package:neoui/src/segments.dart' show GlassSegmentedControl;
@@ -66,18 +68,6 @@ class _NavigationPageState extends State<NavigationPage> {
     });
   }
 
-  static const photos = [
-    (
-      'Library',
-      CupertinoIcons.photo_on_rectangle,
-      CupertinoIcons.photo_fill_on_rectangle_fill,
-    ),
-    (
-      'Collections',
-      CupertinoIcons.rectangle_stack,
-      CupertinoIcons.rectangle_stack_fill,
-    ),
-  ];
   static const tools = [
     ('Photo', CupertinoIcons.camera, CupertinoIcons.camera_fill),
     ('Video', CupertinoIcons.videocam, CupertinoIcons.videocam_fill),
@@ -186,7 +176,7 @@ class _NavigationPageState extends State<NavigationPage> {
       21 + safe.right,
       (safe.bottom - 13).clamp(21.0, double.infinity) + 6,
     );
-    final items = count == 2 ? photos : tools.take(count).toList();
+    final items = tools.take(count).toList();
     Future<void> search() async {
       var query = '';
       final result = await showModalBottomSheet<int>(
@@ -251,118 +241,114 @@ class _NavigationPageState extends State<NavigationPage> {
       if (mounted && result != null) select(result);
     }
 
-    Widget symbol(int i, IconData icon) => _StudioGlyph(
-      icon: alternate ? variants[i] : icon,
-      title: items[i].$1,
-      labels: labels,
-    );
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : const Duration(milliseconds: 320);
     final night = controller.index == 2;
-    Widget studioBar() => Positioned(
-      left: margin.left,
-      right: margin.right,
-      bottom: margin.bottom,
-      child: SizedBox(
-        height: 64,
-        child: LayoutBuilder(
-          builder: (_, box) {
-            final width = box.maxWidth;
-            final limit = (width - (showAction ? 72 : 32)).clamp(1.0, width);
-            final barWidth = limit.clamp(
-              1.0,
-              count == 2
-                  ? 202.0
-                  : count == 3
-                  ? 278.0
-                  : 390.0,
-            );
-            final center = (width - barWidth - (showAction ? 72 : 0)) / 2;
-            final left = switch (position) {
-              0 => 0.0,
-              2 => width - barWidth,
-              _ => center,
-            };
-            final actionLeft = switch (position) {
-              0 => width - 62,
-              2 => 0.0,
-              _ => center + barWidth + 10,
-            };
-            return Stack(
-              alignment: Alignment.center,
-              children: [
-                AnimatedPositioned(
+    Widget studioBar() {
+      final leading = position == 2 && showAction;
+      int slot(int i) => leading ? items.length - 1 - i : i;
+      void choose(int i) {
+        if (i < items.length) {
+          select(slot(i));
+          return;
+        }
+        switch (action) {
+          case 0:
+            search();
+          case 1:
+            addTab();
+          case 2:
+            select((selected + 1) % count);
+          default:
+            reset();
+        }
+      }
+
+      final disabled = action == 1 && count == tools.length;
+      final circle = showAction
+          ? NeoTabItem(
+              label: actions[action].$2,
+              icon: Icon(
+                actions[action].$3,
+                key: ValueKey('nav-action-$action'),
+              ),
+              unselectedColor: disabled ? theme.disabledColor : null,
+            )
+          : null;
+      final entries = [
+        for (final (i, item) in items.indexed)
+          NeoTabItem(
+            label: item.$1,
+            showLabel: labels,
+            icon: Icon(alternate ? variants[i] : item.$2),
+            selectedIcon: Icon(alternate ? variants[i] : item.$3),
+          ),
+      ];
+      return Positioned(
+        left: margin.left,
+        right: margin.right,
+        bottom: margin.bottom,
+        child: _BarFade(
+          active: standalone,
+          initial: false,
+          child: AnimatedAlign(
+            duration: duration,
+            curve: Curves.easeOutCubic,
+            alignment: Alignment(position - 1.0, 0),
+            heightFactor: 1,
+            child: LayoutBuilder(
+              builder: (_, box) {
+                final width = box.maxWidth;
+                final available = width - (showAction ? 70 : 0);
+                final spare = (available - count * 48).clamp(0.0, 24.0);
+                final cap = (width - spare).clamp(
+                  1.0,
+                  count == 2 && showAction && position == 1 ? 270.0 : 440.0,
+                );
+                return AnimatedContainer(
                   duration: duration,
-                  curve: _liquid,
-                  left: left,
-                  width: barWidth,
-                  height: 62,
-                  top: 1,
-                  child: _SurfaceSwap(
-                    id: count,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: SizedBox(
-                        width: count >= 4
-                            ? barWidth.clamp(54.0 * count, 390.0)
-                            : null,
-                        child: NeoTabBar(
-                          key: ValueKey(count),
-                          brightness: theme.brightness,
-                          adaptive: false,
-                          labelStyle: labelStyle,
-                          reduceTransparency: !widget.glass,
-                          selectedIndex: selected,
-                          onSelected: select,
-                          onReselected: select,
-                          items: [
-                            for (final (i, item) in items.indexed)
-                              NeoTabItem(
-                                icon: symbol(i, item.$2),
-                                selectedIcon: symbol(i, item.$3),
-                                label: item.$1,
-                                showLabel: false, // The glyph animates the title while preserving semantics.
-                              ),
-                          ],
-                        ),
+                  curve: Curves.easeOutCubic,
+                  constraints: BoxConstraints(
+                    maxWidth: count == 2 && showAction && position != 1
+                        ? width
+                        : cap,
+                  ),
+                  child: Directionality(
+                    textDirection: leading
+                        ? TextDirection.rtl
+                        : TextDirection.ltr,
+                    child: _BarUpdate(
+                      id: (
+                        count,
+                        leading,
+                        showAction,
+                        labels,
+                        alternate,
+                        action,
+                      ),
+                      child: NeoTabBar(
+                        key: ValueKey((count, leading)),
+                        brightness: theme.brightness,
+                        adaptive: false,
+                        labelStyle: labelStyle,
+                        reduceTransparency: !widget.glass,
+                        selectedIndex: slot(selected),
+                        onSelected: choose,
+                        onReselected: choose,
+                        search: circle,
+                        items: leading ? entries.reversed.toList() : entries,
                       ),
                     ),
                   ),
-                ),
-                AnimatedPositioned(
-                  duration: duration,
-                  curve: _liquid,
-                  left: actionLeft,
-                  top: 1,
-                  width: 62,
-                  height: 62,
-                  child: _SurfaceSwap(
-                    id: showAction ? action : -1,
-                    child: showAction
-                        ? FittedBox(
-                            key: ValueKey('nav-action-$action'),
-                            child: NeoButton.icon(
-                              label: actions[action].$2,
-                              icon: actions[action].$3,
-                              size: NeoButtonSize.extraLarge,
-                              onPressed: switch (action) {
-                                0 => search,
-                                1 => count < tools.length ? addTab : null,
-                                2 => () => select((selected + 1) % count),
-                                _ => reset,
-                              },
-                            ),
-                          )
-                        : const SizedBox.shrink(),
-                  ),
-                ),
-              ],
-            );
-          },
+                );
+              },
+            ),
+          ),
         ),
-      ),
-    );
+      );
+    }
+
     return Theme(
       data: theme.copyWith(
         textTheme: theme.textTheme.apply(
@@ -461,6 +447,12 @@ class _NavigationPageState extends State<NavigationPage> {
                       duration: duration,
                       child: NeoTabScaffold(
                         controller: controller,
+                        restartOnSelection: true,
+                        barBuilder: (bar) => _BarFade(
+                          active: !standalone,
+                          initial: !visited,
+                          child: bar,
+                        ),
                         brightness: night ? Brightness.dark : theme.brightness,
                         adaptive: false,
                         glassColor: night ? const Color(0x98202450) : null,
@@ -534,19 +526,16 @@ class _Pane extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
     duration: duration,
-    curve: Curves.easeInOutCubic,
+    curve: Curves.linear,
     tween: Tween(begin: direction < 0 ? 1 : 0, end: active ? 1 : 0),
     child: RepaintBoundary(child: child),
     builder: (_, value, content) => Offstage(
       offstage: value == 0,
       child: TickerMode(
-        enabled: value > 0,
+        enabled: value > 0 || active,
         child: IgnorePointer(
           ignoring: !active,
-          child: FractionalTranslation(
-            translation: Offset(direction * .075 * (1 - value), 0),
-            child: Opacity(opacity: value, child: content),
-          ),
+          child: Opacity(opacity: value, child: content),
         ),
       ),
     ),
@@ -567,7 +556,7 @@ class _Collection extends StatelessWidget {
   ];
   @override
   Widget build(BuildContext context) => ListView.builder(
-    key: PageStorageKey(name),
+    key: ValueKey(name),
     padding: EdgeInsets.fromLTRB(
       16,
       8,
@@ -701,80 +690,43 @@ class _Collection extends StatelessWidget {
 // A short overshoot with a soft landing. Position and scale only.
 const _liquid = Cubic(.22, .85, .31, 1.075);
 
-class _StudioGlyph extends StatelessWidget {
-  const _StudioGlyph({
-    required this.icon,
-    required this.title,
-    required this.labels,
+class _BarFade extends StatelessWidget {
+  const _BarFade({
+    required this.active,
+    required this.initial,
+    required this.child,
   });
-  final IconData icon;
-  final String title;
-  final bool labels;
+  final bool active, initial;
+  final Widget child;
   @override
-  Widget build(BuildContext context) {
-    final time = MediaQuery.disableAnimationsOf(context)
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    duration: MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
-        : const Duration(milliseconds: 260);
-    final color = IconTheme.of(context).color;
-    return SizedBox.expand(
-      child: Stack(
-        clipBehavior: Clip.none,
-        alignment: Alignment.center,
-        children: [
-          AnimatedSlide(
-            duration: time,
-            curve: _liquid,
-            offset: Offset(0, labels ? -.19 : 0),
-            child: AnimatedSwitcher(
-              duration: time,
-              reverseDuration: time ~/ 2,
-              transitionBuilder: _glyphTransition,
-              child: Icon(icon, key: ValueKey(icon)),
+        : Duration(milliseconds: initial ? 440 : 320),
+    tween: Tween(begin: 0, end: active ? 1 : 0),
+    builder: (_, t, bar) {
+      final v = Curves.easeInOut.transform((2 * t - 1).clamp(0.0, 1.0));
+      final sigma = 4 * (1 - v);
+      return IgnorePointer(
+        ignoring: !active || v == 0,
+        child: Opacity(
+          key: const ValueKey("bar-fade"),
+          opacity: v,
+          child: Transform.translate(
+            offset: Offset(0, 12 * (1 - v)),
+            child: ImageFiltered(
+              enabled: v > 0 && v < 1,
+              imageFilter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+              child: bar!,
             ),
           ),
-          Positioned(
-            top: 41,
-            left: -10,
-            right: -10,
-            child: AnimatedSlide(
-              offset: Offset(0, labels ? 0 : -.45),
-              curve: Curves.easeOutCubic,
-              duration: time,
-              child: AnimatedOpacity(
-                opacity: labels ? 1 : 0,
-                duration: time,
-                curve: Curves.easeInOut,
-                child: Text(
-                  title,
-                  style: _NavigationPageState.labelStyle.copyWith(color: color),
-                  textScaler: TextScaler.noScaling,
-                  softWrap: false,
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  static Widget _glyphTransition(Widget child, Animation<double> animation) =>
-      FadeTransition(
-        opacity: animation,
-        child: ScaleTransition(
-          scale: Tween(
-            begin: .64,
-            end: 1.0,
-          ).animate(animation.drive(CurveTween(curve: _liquid))),
-          child: child,
         ),
       );
+    },
+    child: child,
+  );
 }
 
-// Keep a single live material. If another change arrives during the dip,
-// replace the pending target without restarting the animation.
 class _SurfaceSwap extends StatefulWidget {
   const _SurfaceSwap({required this.id, required this.child});
   final Object id;
@@ -855,4 +807,41 @@ class _SurfaceSwapState extends State<_SurfaceSwap>
       ),
     );
   }
+}
+
+class _BarUpdate extends StatefulWidget {
+  const _BarUpdate({required this.id, required this.child});
+  final Object id;
+  final Widget child;
+  @override
+  State<_BarUpdate> createState() => _BarUpdateState();
+}
+
+class _BarUpdateState extends State<_BarUpdate>
+    with SingleTickerProviderStateMixin {
+  late final change = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 220),
+    value: 1,
+  );
+  @override
+  void didUpdateWidget(_BarUpdate old) {
+    super.didUpdateWidget(old);
+    if (old.id != widget.id && !MediaQuery.disableAnimationsOf(context))
+      change.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    change.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+    opacity: change
+        .drive(CurveTween(curve: Curves.easeOutCubic))
+        .drive(Tween(begin: .58, end: 1.0)),
+    child: widget.child,
+  );
 }

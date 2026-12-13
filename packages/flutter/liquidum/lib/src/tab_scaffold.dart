@@ -188,7 +188,15 @@ class GlassTabScaffold extends StatefulWidget {
     this.initialIndex = 0,
     this.onTabChanged,
     this.controller,
+    this.restartOnSelection = false,
+    this.barBuilder,
   });
+
+  /// Start from the root on every selection, including a repeated tap.
+  final bool restartOnSelection;
+
+  /// Wrap the bar independently of the page, e.g. for a route transition.
+  final Widget Function(Widget bar)? barBuilder;
 
   /// The tabs, in order from the leading end.
   final List<GlassTab> tabs;
@@ -433,7 +441,15 @@ class _GlassTabScaffoldState extends State<GlassTabScaffold> {
     super.dispose();
   }
 
+  int _visit = 0;
+  Widget _wrap(Widget bar) => widget.barBuilder?.call(bar) ?? bar;
+
   void _changed() {
+    if (widget.restartOnSelection) {
+      _visit++;
+      _built.clear();
+      _scrolled = 0;
+    }
     setState(() => _minimized = false);
     widget.onTabChanged?.call(_index);
   }
@@ -523,38 +539,42 @@ class _GlassTabScaffoldState extends State<GlassTabScaffold> {
             // Centered: with up to three tabs, the bar is only as wide as its
             // tabs, as UIKit's.
             child: Center(
-              child: GlassTabBar(
-                items: <GlassTabItem>[
-                  for (final GlassTab t in widget.tabs)
-                    if (!t.isSearch) t._item,
-                ],
-                search: searchTab?._item,
-                searchController: searchTab?.searchController,
-                searchFocusNode: _searchFocus,
-                searchPlaceholder: searchTab?.placeholder ?? 'Search',
-                onSearchChanged: searchTab?.onSearchChanged,
-                onSearchSubmitted: searchTab?.onSearchSubmitted,
-                accessory: widget.accessory,
-                minimized: _minimized,
-                onExpand: () => setState(() => _minimized = false),
-                selectedIndex: _toBar(index),
-                onSelected: (int i) => _controller.index = _fromBar(i),
-                onReselected: (int i) => _navigators[_fromBar(i)].currentState
-                    ?.popUntil((Route<dynamic> route) => route.isFirst),
-                selectedColor: widget.selectedColor,
-                unselectedColor: widget.unselectedColor,
-                badgeColor: widget.badgeColor,
-                brightness: widget.brightness,
-                adaptive: widget.adaptive,
-                labelStyle: widget.labelStyle,
-                glassColor: widget.glassColor,
-                indicatorColor: widget.indicatorColor,
-                lensColor: widget.lensColor,
-                glass: widget.glass,
-                indicator: widget.indicator,
-                lens: widget.lens,
-                padding: widget.barPadding,
-                reduceTransparency: widget.reduceTransparency,
+              child: _wrap(
+                GlassTabBar(
+                  items: <GlassTabItem>[
+                    for (final GlassTab t in widget.tabs)
+                      if (!t.isSearch) t._item,
+                  ],
+                  search: searchTab?._item,
+                  searchController: searchTab?.searchController,
+                  searchFocusNode: _searchFocus,
+                  searchPlaceholder: searchTab?.placeholder ?? 'Search',
+                  onSearchChanged: searchTab?.onSearchChanged,
+                  onSearchSubmitted: searchTab?.onSearchSubmitted,
+                  accessory: widget.accessory,
+                  minimized: _minimized,
+                  onExpand: () => setState(() => _minimized = false),
+                  selectedIndex: _toBar(index),
+                  onSelected: (int i) => _controller.index = _fromBar(i),
+                  onReselected: widget.restartOnSelection
+                      ? (_) => _changed()
+                      : (int i) => _navigators[_fromBar(i)].currentState
+                            ?.popUntil((Route<dynamic> route) => route.isFirst),
+                  selectedColor: widget.selectedColor,
+                  unselectedColor: widget.unselectedColor,
+                  badgeColor: widget.badgeColor,
+                  brightness: widget.brightness,
+                  adaptive: widget.adaptive,
+                  labelStyle: widget.labelStyle,
+                  glassColor: widget.glassColor,
+                  indicatorColor: widget.indicatorColor,
+                  lensColor: widget.lensColor,
+                  glass: widget.glass,
+                  indicator: widget.indicator,
+                  lens: widget.lens,
+                  padding: widget.barPadding,
+                  reduceTransparency: widget.reduceTransparency,
+                ),
               ),
             ),
           ),
@@ -566,6 +586,9 @@ class _GlassTabScaffoldState extends State<GlassTabScaffold> {
   // A tab's navigator, whose first route is the tab's page.
   Widget _page(int i, bool active) {
     final GlobalKey<NavigatorState> key = _navigators[i];
+    if (widget.restartOnSelection) {
+      return _FreshPage(key: ValueKey((i, _visit)), index: i);
+    }
     return NavigatorPopHandler<Object?>(
       enabled: active,
       onPopWithResult: (_) => key.currentState?.maybePop(),
@@ -633,4 +656,40 @@ class _GlassTabScope extends InheritedWidget {
   @override
   bool updateShouldNotify(_GlassTabScope oldWidget) =>
       oldWidget.tabs != tabs || oldWidget.controller != controller;
+}
+
+class _FreshPage extends StatefulWidget {
+  const _FreshPage({super.key, required this.index});
+  final int index;
+  @override
+  State<_FreshPage> createState() => _FreshPageState();
+}
+
+class _FreshPageState extends State<_FreshPage> {
+  final nav = GlobalKey<NavigatorState>();
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    duration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 260),
+    curve: Curves.easeOutCubic,
+    tween: Tween(begin: 0, end: 1),
+    builder: (_, v, child) => Opacity(
+      opacity: v,
+      child: FractionalTranslation(
+        translation: Offset(.035 * (1 - v), 0),
+        child: child,
+      ),
+    ),
+    child: NavigatorPopHandler<Object?>(
+      onPopWithResult: (_) => nav.currentState?.maybePop(),
+      child: Navigator(
+        key: nav,
+        onGenerateRoute: (settings) => PageRouteBuilder<void>(
+          settings: settings,
+          pageBuilder: (_, _, _) => _TabRoot(index: widget.index),
+        ),
+      ),
+    ),
+  );
 }
