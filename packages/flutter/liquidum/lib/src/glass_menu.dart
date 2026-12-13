@@ -277,6 +277,8 @@ GlobalKey<_GlassMenuOverlayState> _showGlassMenu({
   required VoidCallback onClosed,
   Widget? preview,
   Brightness? brightness,
+  bool plainSource = false,
+  VoidCallback? reopen,
   bool pressing = false,
   Rect? source,
   bool fromEnd = false,
@@ -313,6 +315,8 @@ GlobalKey<_GlassMenuOverlayState> _showGlassMenu({
         style: sourceStyle,
         child: _GlassMenuOverlay(
           key: key,
+          plainSource: plainSource,
+          reopen: reopen,
           source: local,
           items: items,
           sourceContent: sourceContent,
@@ -343,6 +347,8 @@ GlobalKey<_GlassMenuOverlayState> _showGlassMenu({
 class _GlassMenuOverlay extends StatefulWidget {
   const _GlassMenuOverlay({
     super.key,
+    required this.plainSource,
+    this.reopen,
     required this.source,
     required this.items,
     required this.sourceContent,
@@ -354,6 +360,8 @@ class _GlassMenuOverlay extends StatefulWidget {
     this.tiles = 0,
   });
 
+  final bool plainSource;
+  final VoidCallback? reopen;
   final Rect source;
 
   /// The source melts from its end (its trailing circle): an edit menu's
@@ -406,6 +414,7 @@ class _GlassMenuOverlayState extends State<_GlassMenuOverlay>
   );
   Duration? _last;
   bool _closing = false;
+
   Rect? _menu;
   bool _up = false;
 
@@ -601,6 +610,10 @@ class _GlassMenuOverlayState extends State<_GlassMenuOverlay>
         _dim.target = 1;
       }
     } else {
+      if (widget.plainSource) {
+        _progress.configure(_MorphSprings.openResponse / 1.15, .79);
+        _y.configure(_MorphSprings.openYResponse / 1.15, .66);
+      }
       _progress.target = 1;
       _narrow.target = 1;
     }
@@ -672,6 +685,8 @@ class _GlassMenuOverlayState extends State<_GlassMenuOverlay>
       return;
     }
     _closing = true;
+    _highlight = null;
+    _feed.up();
     // An open submenu folds back as the menu morphs away.
     _subSpring.target = 0;
     if (_isContext) {
@@ -725,6 +740,12 @@ class _GlassMenuOverlayState extends State<_GlassMenuOverlay>
     _dim.step(dt);
     if (_sub != null && _subSpring.target == 0 && _subSpring.isSettled) {
       _sub = null;
+    }
+    // A text anchor has no glass source to wait for after the lens disappears.
+    if (widget.plainSource && _closing && _progress.value < .055) {
+      _ticker.stop();
+      widget.onClosed();
+      return;
     }
     if (_progress.isSettled &&
         _narrow.isSettled &&
@@ -882,7 +903,9 @@ class _GlassMenuOverlayState extends State<_GlassMenuOverlay>
           brightness: media.platformBrightness,
           child: Stack(
             children: <Widget>[
-              if ((p < 0.999 || _closing) && !_sourceGone)
+              if (!widget.plainSource &&
+                  (p < 0.999 || _closing) &&
+                  !_sourceGone)
                 Positioned.fromRect(
                   rect: sourceRect,
                   child: Glass(
@@ -917,6 +940,21 @@ class _GlassMenuOverlayState extends State<_GlassMenuOverlay>
             ],
           ),
         ),
+        // A fresh press during dismissal re-reads the selection and
+        // attaches a fresh Back entry, even after a system Back.
+        if (widget.plainSource && _closing)
+          Positioned.fromRect(
+            rect: widget.source.inflate(10),
+            child: Listener(
+              behavior: HitTestBehavior.opaque,
+              onPointerDown: (_) {
+                if (!_ticker.isActive) return;
+                _ticker.stop();
+                widget.onClosed();
+                widget.reopen?.call();
+              },
+            ),
+          ),
         if (_sub != null) _submenu(media, dark, q),
       ],
     );
@@ -1132,15 +1170,25 @@ class _GlassMenuOverlayState extends State<_GlassMenuOverlay>
                         )
                       : IgnorePointer(
                           ignoring: _closing || p < 0.5,
-                          child: _GlassMenuList(
-                            groups: _groups,
-                            tiles: _tiles,
-                            dark: dark,
-                            highlight: _highlight,
-                            onHighlight: (GlassMenuItem? item) =>
-                                setState(() => _highlight = item),
-                            onChoose: _choose,
-                          ),
+                          child:
+                              widget.plainSource &&
+                                  _groups.length == 1 &&
+                                  _tiles.isEmpty
+                              ? _SlidingChoices(
+                                  items: _groups.single,
+                                  dark: dark,
+                                  highlight: _highlight,
+                                  onChoose: _choose,
+                                )
+                              : _GlassMenuList(
+                                  groups: _groups,
+                                  tiles: _tiles,
+                                  dark: dark,
+                                  highlight: _highlight,
+                                  onHighlight: (GlassMenuItem? item) =>
+                                      setState(() => _highlight = item),
+                                  onChoose: _choose,
+                                ),
                         ),
                 ),
               ),
@@ -1754,6 +1802,7 @@ class GlassMenuAnchor extends StatefulWidget {
     required this.items,
     required this.sourceContent,
     this.longPress = false,
+    this.plainSource = false,
     this.brightness,
     required this.child,
   });
@@ -1761,6 +1810,7 @@ class GlassMenuAnchor extends StatefulWidget {
   /// The menu's items, asked for each time it opens.
   final List<GlassMenuItem> Function() items;
   final Widget sourceContent;
+  final bool plainSource;
   final bool longPress;
   final Brightness? brightness;
   final Widget child;
@@ -1833,6 +1883,8 @@ class _GlassMenuAnchorState extends State<GlassMenuAnchor> {
     }
     setState(() {
       _menu = _showGlassMenu(
+        plainSource: widget.plainSource,
+        reopen: _open,
         brightness: widget.brightness,
         context: context,
         items: items,
@@ -1977,5 +2029,164 @@ class _RenderHidden extends RenderProxyBox {
     if (!_hidden) {
       super.paint(context, offset);
     }
+  }
+}
+
+// A single highlight follows both a slide from the opener and a fresh
+// pointer in the open list. Hit tests run in the transformed list's space.
+class _SlidingChoices extends StatefulWidget {
+  const _SlidingChoices({
+    required this.items,
+    required this.dark,
+    required this.highlight,
+    required this.onChoose,
+  });
+  final List<GlassMenuItem> items;
+  final bool dark;
+  final GlassMenuItem? highlight;
+  final ValueChanged<GlassMenuItem> onChoose;
+  @override
+  State<_SlidingChoices> createState() => _SlidingChoicesState();
+}
+
+class _SlidingChoicesState extends State<_SlidingChoices>
+    with SingleTickerProviderStateMixin {
+  late final fade = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 85),
+    reverseDuration: const Duration(milliseconds: 125),
+  );
+  int? pointer;
+  int? active;
+  int position = 0;
+  bool animateMove = false;
+  void select(int? index) {
+    if (active == index) return;
+    setState(() {
+      animateMove = active != null && index != null;
+      active = index;
+      if (index != null) {
+        position = index;
+        fade.forward();
+      } else {
+        fade.reverse();
+      }
+    });
+  }
+
+  int? hit(Offset local) {
+    final i = ((local.dy - _MenuMetrics.pad) / _MenuMetrics.row).floor();
+    return local.dx >= 0 &&
+            local.dx < _MenuMetrics.width &&
+            i >= 0 &&
+            i < widget.items.length &&
+            widget.items[i].onPressed != null
+        ? i
+        : null;
+  }
+
+  @override
+  void didUpdateWidget(_SlidingChoices old) {
+    super.didUpdateWidget(old);
+    if (pointer == null && widget.highlight != old.highlight) {
+      final row = widget.highlight;
+      select(row == null ? null : widget.items.indexOf(row));
+    }
+  }
+
+  @override
+  void dispose() {
+    fade.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    return Listener(
+      behavior: HitTestBehavior.opaque,
+      onPointerDown: (e) {
+        if (pointer != null) return;
+        pointer = e.pointer;
+        select(hit(e.localPosition));
+      },
+      onPointerMove: (e) {
+        if (pointer == e.pointer) select(hit(e.localPosition));
+      },
+      onPointerCancel: (e) {
+        if (pointer == e.pointer) {
+          pointer = null;
+          select(null);
+        }
+      },
+      onPointerUp: (e) {
+        if (pointer != e.pointer) return;
+        pointer = null;
+        final i = hit(e.localPosition);
+        select(null);
+        if (i != null) widget.onChoose(widget.items[i]);
+      },
+      child: Stack(
+        children: [
+          Positioned(
+            left: 10,
+            right: 10,
+            top: _MenuMetrics.pad,
+            child: FadeTransition(
+              opacity: fade,
+              child: TweenAnimationBuilder<double>(
+                duration: reduced || !animateMove
+                    ? Duration.zero
+                    : const Duration(milliseconds: 205),
+                curve: Curves.easeOutBack,
+                tween: Tween(end: position.toDouble()),
+                builder: (_, y, child) => Transform.translate(
+                  offset: Offset(0, y * _MenuMetrics.row),
+                  child: Transform.scale(
+                    scaleY: 1 + .105 * (position - y).abs().clamp(0, 1),
+                    child: child,
+                  ),
+                ),
+                child: Container(
+                  key: const ValueKey('liquidum-selection'),
+                  height: _MenuMetrics.row,
+                  decoration: BoxDecoration(
+                    color: widget.dark
+                        ? const Color(0x24ffffff)
+                        : const Color(0x14000000),
+                    borderRadius: BorderRadius.circular(_MenuMetrics.row / 2),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          for (final (i, item) in widget.items.indexed)
+            Positioned(
+              top: _MenuMetrics.pad + i * _MenuMetrics.row,
+              left: 0,
+              right: 0,
+              child: Semantics(
+                button: true,
+                selected: item.checked,
+                label: item.label,
+                onTap: () => widget.onChoose(item),
+                child: IgnorePointer(
+                  child: ExcludeSemantics(
+                    child: _GlassMenuRow(
+                      item: item,
+                      icons: false,
+                      checks: true,
+                      dark: widget.dark,
+                      highlighted: false,
+                      onHighlight: (_) {},
+                      onChoose: widget.onChoose,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 }

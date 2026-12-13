@@ -1,5 +1,5 @@
-import 'package:neoui/src/segments.dart';
-import 'package:neoui/src/group_surface.dart';
+import 'package:liquidum/liquidum.dart' as liquid;
+
 import "package:neoui/src/moving_lens.dart";
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neoui/neoui.dart';
@@ -98,7 +98,31 @@ void main() {
     expect(find.text('Weekly'), findsNothing);
     await tester.tap(find.text('Never'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Weekly').last);
+    final highlight = find.byKey(const ValueKey('liquidum-selection'));
+    final row1 = tester.getCenter(find.text('Daily'));
+    final row2 = tester.getCenter(find.text('Weekly'));
+    final touch = await tester.startGesture(row1);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 45));
+    expect(tester.getCenter(highlight).dy, closeTo(row1.dy, 1));
+    final opacityAnimation = tester
+        .widget<FadeTransition>(
+          find
+              .ancestor(of: highlight, matching: find.byType(FadeTransition))
+              .first,
+        )
+        .opacity;
+    expect(opacityAnimation.value, inExclusiveRange(0, 1));
+    await touch.moveTo(row2);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 28));
+    expect(tester.getCenter(highlight).dy, inExclusiveRange(row1.dy, row2.dy));
+    await tester.pump(const Duration(milliseconds: 240));
+    expect(
+      tester.getCenter(highlight).dy,
+      closeTo(tester.getCenter(find.text('Weekly')).dy, 1),
+    );
+    await touch.up();
     await tester.pumpAndSettle();
     expect(find.textContaining('Repeat: Weekly'), findsOneWidget);
     final finger = await tester.startGesture(
@@ -110,8 +134,15 @@ void main() {
     await finger.up();
     await tester.pumpAndSettle();
     expect(find.textContaining('Repeat: Monthly'), findsOneWidget);
-    await tester.tap(find.text('Monthly'));
+    final trigger = tester.getCenter(find.text('Monthly'));
+    await tester.tapAt(trigger);
     await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    await tester.tapAt(trigger);
+    await tester.pumpAndSettle();
+    expect(find.text('Never'), findsOneWidget);
     await tester.tapAt(const Offset(8, 80));
     await tester.pumpAndSettle();
     expect(find.text('Never'), findsNothing);
@@ -134,9 +165,14 @@ void main() {
 
     final strip = find.ancestor(
       of: find.text('Grid').first,
-      matching: find.byWidgetPredicate((w) => w is GlassSegmentedControl),
+      matching: find.byWidgetPredicate(
+        (w) => w is liquid.GlassSegmentedControl,
+      ),
     );
-    expect(tester.widget<GlassSegmentedControl>(strip).capsule, isTrue);
+    expect(
+      tester.widget<liquid.GlassSegmentedControl>(strip).children.length,
+      3,
+    );
     expect(find.text('100%'), findsOneWidget);
     final opacity = find.byWidgetPredicate(
       (w) => w.runtimeType.toString() == 'ColorChannelSlider',
@@ -232,14 +268,23 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
-      final surface = tester
-          .widgetList<CustomPaint>(find.byType(CustomPaint))
-          .map((p) => p.painter)
-          .whereType<GroupSurface>()
-          .single;
-      expect(surface.scales[1].value, greaterThan(1.05));
-      expect(surface.scales[0].value, 1);
-      expect(surface.scales[2].value, 1);
+      final group = find.byType(NeoGlassButtonGroup);
+      expect(
+        find.descendant(of: group, matching: find.byType(liquid.GlassGroup)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: group, matching: find.byType(liquid.GlassButton)),
+        findsNWidgets(3),
+      );
+      final pressed = find.ancestor(
+        of: find.byIcon(Icons.unfold_more),
+        matching: find.byType(NeoButton),
+      );
+      final transform = tester.widget<Transform>(
+        find.descendant(of: pressed, matching: find.byType(Transform)).first,
+      );
+      expect(transform.transform.storage[0], greaterThan(1));
       await middle.up();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 210));

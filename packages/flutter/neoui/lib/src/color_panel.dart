@@ -10,12 +10,10 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart'
     show FilteringTextInputFormatter, LengthLimitingTextInputFormatter;
 
-import 'package:adaptive_liquid_glass/src/controls/glass_segment.dart';
-
-import 'segments.dart';
+import 'package:liquidum/liquidum.dart' as liquid;
 
 import 'package:adaptive_liquid_glass/src/core/glass_colors.dart';
-import 'package:adaptive_liquid_glass/src/core/glass_render_mode.dart';
+
 import 'package:adaptive_liquid_glass/src/core/ios_text.dart';
 import 'package:adaptive_liquid_glass/src/color_picker/checkerboard_painter.dart';
 import 'package:adaptive_liquid_glass/src/color_picker/color_channel_slider.dart';
@@ -60,7 +58,7 @@ class GlassColorPickerPanel extends StatefulWidget {
     required this.value,
     required this.onChanged,
     this.supportsOpacity = true,
-    this.mode,
+
     this.title,
     this.onClose,
     this.closeLabel = 'Close',
@@ -90,9 +88,6 @@ class GlassColorPickerPanel extends StatefulWidget {
 
   /// Whether the opacity slider is shown; off, the colour is opaque.
   final bool supportsOpacity;
-
-  /// The rendering path; see [GlassRenderMode].
-  final GlassRenderMode? mode;
 
   /// The title centred at the top, usually a [Text]; none when null.
   final Widget? title;
@@ -338,26 +333,19 @@ class _GlassColorPickerPanelState extends State<GlassColorPickerPanel> {
             ),
             child: Align(
               alignment: Alignment.topCenter,
-              child: GlassSegmentedControl<_Page>(
-                selected: _page,
-                capsule: true,
-                mode: widget.mode,
-                trackHeight: ColorPickerMetrics.segmentHeight,
-                onChanged: (p) => setState(() => _page = p),
-                segments: [
-                  GlassSegment(
-                    value: _Page.grid,
-                    label: Text(widget.gridLabel),
-                  ),
-                  GlassSegment(
-                    value: _Page.spectrum,
-                    label: Text(widget.spectrumLabel),
-                  ),
-                  GlassSegment(
-                    value: _Page.sliders,
-                    label: Text(widget.slidersLabel),
-                  ),
-                ],
+              child: SizedBox(
+                width: double.infinity,
+                child: liquid.GlassSegmentedControl<_Page>(
+                  groupValue: _page,
+                  onValueChanged: (p) {
+                    if (p != _page) setState(() => _page = p);
+                  },
+                  children: {
+                    _Page.grid: Text(widget.gridLabel),
+                    _Page.spectrum: Text(widget.spectrumLabel),
+                    _Page.sliders: Text(widget.slidersLabel),
+                  },
+                ),
               ),
             ),
           ),
@@ -518,51 +506,46 @@ class _GlassColorPickerPanelState extends State<GlassColorPickerPanel> {
 
   Widget _header(BuildContext context) {
     final ink = CupertinoDynamicColor.resolve(GlassColors.label, context);
-    Widget action(IconData icon, String label, VoidCallback? tap) => Semantics(
-      button: true,
-      label: label,
-      child: GestureDetector(
-        onTap: tap,
-        behavior: HitTestBehavior.opaque,
-        child: Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: ink.withValues(alpha: .085),
-            border: Border.all(color: const Color(0x38ffffff), width: .7),
+    Widget action(IconData icon, String label, VoidCallback? tap) =>
+        SizedBox.square(
+          dimension: 42,
+          child: liquid.GlassButton(
+            icon: icon,
+            semanticLabel: label,
+            onPressed: tap,
+            size: liquid.GlassButtonSize.large,
           ),
-          child: Icon(icon, size: 21, color: ink),
-        ),
-      ),
-    );
-    return SizedBox(
-      height: GlassColorPickerPanel._headerHeight,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(15, 14, 15, 22),
-        child: Row(
-          children: [
-            if (widget.onClose != null)
-              action(CupertinoIcons.xmark, widget.closeLabel, widget.onClose),
-            Expanded(
-              child: Center(
-                child: DefaultTextStyle.merge(
-                  style: TextStyle(
-                    color: ink,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
+        );
+    return liquid.GlassGroup(
+      brightness: MediaQuery.platformBrightnessOf(context),
+      child: SizedBox(
+        height: GlassColorPickerPanel._headerHeight,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(15, 14, 15, 22),
+          child: Row(
+            children: [
+              if (widget.onClose != null)
+                action(CupertinoIcons.xmark, widget.closeLabel, widget.onClose),
+              Expanded(
+                child: Center(
+                  child: DefaultTextStyle.merge(
+                    style: TextStyle(
+                      color: ink,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    child: widget.title ?? const SizedBox.shrink(),
                   ),
-                  child: widget.title ?? const SizedBox.shrink(),
                 ),
               ),
-            ),
-            if (widget.onEyedropper != null)
-              action(
-                CupertinoIcons.eyedropper,
-                widget.eyedropperLabel,
-                widget.onEyedropper,
-              ),
-          ],
+              if (widget.onEyedropper != null)
+                action(
+                  CupertinoIcons.eyedropper,
+                  widget.eyedropperLabel,
+                  widget.onEyedropper,
+                ),
+            ],
+          ),
         ),
       ),
     );

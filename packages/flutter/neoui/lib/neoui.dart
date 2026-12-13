@@ -1,9 +1,8 @@
-import 'dart:ui' show ImageFilter;
+import 'package:liquidum/liquidum.dart' as liquid;
 
-import 'src/local_glass.dart';
 import 'src/stepper.dart';
 import 'src/presentations.dart';
-import 'src/group_surface.dart';
+
 import 'src/button_motion.dart';
 
 import 'package:flutter/foundation.dart'
@@ -24,9 +23,10 @@ import 'package:material_ui/material_ui.dart';
 abstract final class NeoCore {
   static Future<void> initialize() async {
     WidgetsFlutterBinding.ensureInitialized();
-    await glass.AdaptiveLiquidGlass.initialize(
-      supportLiquidGlassOnAndroid: true,
-    );
+    await Future.wait([
+      glass.AdaptiveLiquidGlass.initialize(supportLiquidGlassOnAndroid: true),
+      liquid.Glass.precache(),
+    ]);
   }
 }
 
@@ -94,7 +94,7 @@ enum NeoButtonStyle {
 
 enum NeoButtonSize { mini, small, regular, large, extraLarge }
 
-/// For flat or gradient backgrounds that need no live backdrop sampling.
+/// Sizing and contrast preferences for a button showcase.
 class NeoButtonSurface extends InheritedWidget {
   const NeoButtonSurface({
     super.key,
@@ -106,13 +106,6 @@ class NeoButtonSurface extends InheritedWidget {
   @override
   bool updateShouldNotify(NeoButtonSurface old) =>
       old.lightGlass != lightGlass || old.overGradient != overGradient;
-}
-
-class _Joined extends InheritedWidget {
-  const _Joined(this.scale, {required super.child});
-  final ValueNotifier<double> scale;
-  @override
-  bool updateShouldNotify(_Joined old) => scale != old.scale;
 }
 
 const _heights = [28.0, 32.0, 38.0, 46.0, 54.0];
@@ -182,15 +175,13 @@ class NeoButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final joined = context.dependOnInheritedWidgetOfExactType<_Joined>();
     final surface = _surface(context);
     return ButtonMotion(
-      groupScale: joined?.scale,
       label: label,
       activate: onPressed,
       plain: style == NeoButtonStyle.plain,
 
-      child: joined != null || _only
+      child: _only
           ? surface
           : _ButtonResize(
               size: size,
@@ -237,19 +228,8 @@ class NeoButton extends StatelessWidget {
     final enabled = onPressed != null;
     final accent = tint ?? Theme.of(context).colorScheme.primary;
     final height = _heights[size.index];
-    if (context.dependOnInheritedWidgetOfExactType<_Joined>() != null) {
-      return SizedBox(
-        width: height * 1.26,
-        height: height,
-        child: Icon(
-          icon,
-          size: height * .52,
-          color: !enabled
-              ? Colors.black38
-              : foregroundColor ?? tint ?? Colors.black,
-        ),
-      );
-    }
+    final joined =
+        context.findAncestorWidgetOfExactType<NeoGlassButtonGroup>() != null;
     final native =
         defaultTargetPlatform == TargetPlatform.iOS ||
         defaultTargetPlatform == TargetPlatform.macOS;
@@ -303,25 +283,27 @@ class NeoButton extends StatelessWidget {
     final prominent = style == NeoButtonStyle.prominentGlass;
     final surface = context
         .dependOnInheritedWidgetOfExactType<NeoButtonSurface>();
-    final flat = surface != null;
+
     final fixedGlass = surface?.lightGlass ?? false;
     final wideProminent =
         prominent && !_only && (fixedGlass || leading != null);
 
-    if (wideProminent ||
-        _glass(context) &&
-            (clear || flat && (prominent || style == NeoButtonStyle.glass))) {
+    if (_glass(context) &&
+        (clear || prominent || style == NeoButtonStyle.glass)) {
       final fg =
           foregroundColor ??
           (prominent
               ? Colors.white
-              : tint ?? Theme.of(context).colorScheme.onSurface);
+              : tint ??
+                    (joined
+                        ? Colors.black
+                        : Theme.of(context).colorScheme.onSurface));
       final content = Container(
         height: height,
         width: wideProminent
             ? height * 6.65
             : _only
-            ? height
+            ? (joined ? height * 1.26 : height)
             : null,
         padding: EdgeInsets.symmetric(horizontal: _only ? 0 : height * .4),
         alignment: _only ? Alignment.center : null,
@@ -368,118 +350,23 @@ class NeoButton extends StatelessWidget {
           ],
         ),
       );
-      if (wideProminent) {
-        return Opacity(
-          opacity: enabled ? 1 : .45,
-          child: DecoratedBox(
-            decoration: ShapeDecoration(
-              shape: const StadiumBorder(
-                side: BorderSide(color: Color(0x35002555), width: .55),
-              ),
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                stops: const [0, .04, .22, .92, 1],
-                colors: [
-                  Color.lerp(accent, Colors.white, .33)!,
-                  accent,
-                  accent,
-                  accent,
-                  Color.lerp(accent, Colors.white, .25)!,
-                ],
-              ),
-              shadows: const [
-                BoxShadow(
-                  color: Color(0x331283fa),
-                  blurRadius: 7,
-                  offset: Offset(0, 2),
-                ),
-              ],
-            ),
-            child: content,
-          ),
-        );
-      }
-      if (prominent && flat) {
-        return DecoratedBox(
-          decoration: ShapeDecoration(
-            shape: const StadiumBorder(),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color.lerp(accent, Colors.white, .16)!, accent],
-            ),
-            shadows: const [
-              BoxShadow(
-                color: Color(0x16000000),
-                blurRadius: 5,
-                offset: Offset(0, 2),
-              ),
-            ],
-          ),
-          child: Opacity(opacity: enabled ? 1 : .45, child: content),
-        );
-      }
-      final scheme = Theme.of(context).colorScheme;
-      final capsule = DecoratedBox(
-        decoration: ShapeDecoration(
-          shape: StadiumBorder(
-            side: BorderSide(
-              width: .7,
-              color: scheme.onSurface.withValues(alpha: clear ? .10 : .06),
-            ),
-          ),
-          color: scheme.onSurface.withValues(alpha: clear ? .035 : .085),
-        ),
-        child: content,
-      );
-      final translucent = DecoratedBox(
-        decoration: ShapeDecoration(
-          shape: const StadiumBorder(
-            side: BorderSide(width: .7, color: Color(0x77ffffff)),
-          ),
-          gradient: !clear
-              ? const LinearGradient(
-                  colors: [Color(0x88ffffff), Color(0x4cffffff)],
-                )
-              : const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    Color(0x48ffffff),
-                    Color(0x1cffffff),
-                    Color(0x35ffffff),
-                  ],
-                ),
-        ),
-        child: content,
+      final button = liquid.GlassButton(
+        label: label,
+        content: content,
+        onPressed: onPressed,
+        style: clear ? liquid.GlassStyle.clear : liquid.GlassStyle.regular,
+        prominent: prominent,
+        tint: accent,
       );
       return Opacity(
         opacity: enabled ? 1 : .45,
-        child: flat
-            ? surface.overGradient
-                  ? ClipRRect(
-                      borderRadius: BorderRadius.circular(height / 2),
-                      child: BackdropFilter(
-                        filter: ImageFilter.blur(
-                          sigmaX: clear ? 1 : 6,
-                          sigmaY: clear ? 1 : 6,
-                        ),
-                        child: translucent,
-                      ),
-                    )
-                  : _only
-                  ? translucent
-                  : LocalGlass(
-                      clear: clear,
-                      backing: scheme.surface,
-                      brightness: scheme.brightness,
-                      child: capsule,
-                    )
-            : glass.LiquidGlass(
-                adaptiveForeground: false,
-                glass: clear ? glass.Glass.clear : glass.Glass.regular,
-                child: content,
+        child: joined
+            ? button
+            : liquid.GlassGroup(
+                brightness: foregroundColor == Colors.white
+                    ? Brightness.dark
+                    : Theme.of(context).brightness,
+                child: button,
               ),
       );
     }
@@ -552,64 +439,18 @@ class NeoGlassButtonGroup extends StatelessWidget {
   final double spacing, gap;
   @override
   Widget build(BuildContext context) {
-    if (_glass(context) &&
-        children.isNotEmpty &&
-        children.every(
-          (b) =>
-              b._only &&
-              b.size == children.first.size &&
-              b.style == NeoButtonStyle.glass,
-        )) {
-      return _GroupView(key: ValueKey(children.length), group: this);
-    }
     final row = Row(
       mainAxisSize: MainAxisSize.min,
       spacing: gap,
       children: children,
     );
     return _glass(context)
-        ? glass.GlassGroup(spacing: spacing, child: row)
+        ? liquid.GlassGroup(
+            brightness: Brightness.light,
+            spacing: spacing,
+            child: row,
+          )
         : row;
-  }
-}
-
-class _GroupView extends StatefulWidget {
-  const _GroupView({super.key, required this.group});
-  final NeoGlassButtonGroup group;
-  @override
-  State<_GroupView> createState() => _GroupViewState();
-}
-
-class _GroupViewState extends State<_GroupView> {
-  late final scales = List.generate(
-    widget.group.children.length,
-    (_) => ValueNotifier(1.0),
-  );
-  @override
-  void dispose() {
-    for (final scale in scales) {
-      scale.dispose();
-    }
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final g = widget.group;
-    final rtl = Directionality.of(context) == TextDirection.rtl;
-    return RepaintBoundary(
-      child: CustomPaint(
-        painter: GroupSurface(scales.length, g.gap, g.spacing, scales, rtl),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: g.gap,
-          children: [
-            for (var i = 0; i < scales.length; i++)
-              _Joined(scales[i], child: g.children[i]),
-          ],
-        ),
-      ),
-    );
   }
 }
 

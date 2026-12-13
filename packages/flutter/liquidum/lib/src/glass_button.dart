@@ -63,6 +63,7 @@ class GlassButton extends StatelessWidget {
   const GlassButton({
     super.key,
     this.onPressed,
+    this.content,
     this.menu,
     this.label,
     this.icon,
@@ -75,6 +76,9 @@ class GlassButton extends StatelessWidget {
 
   /// Called when the button is tapped; null (with no [menu]) disables it.
   final VoidCallback? onPressed;
+
+  /// Host-supplied typography, dimensions and icon transitions.
+  final Widget? content;
 
   /// The menu the button opens when touched (instead of [onPressed]):
   /// [GlassMenuItem]s and [GlassMenuItem.divider]s.
@@ -207,6 +211,16 @@ class GlassButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final custom = this.content;
+    if (custom != null) {
+      return Glass._button(
+        _material,
+        style: style,
+        tint: _fill,
+        interactive: false,
+        child: custom,
+      );
+    }
     final m = _metrics;
     final bool round = label == null;
     final bool white = _fill != null;

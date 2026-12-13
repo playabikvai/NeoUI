@@ -3,8 +3,6 @@
 // ignore_for_file: implementation_imports
 import 'package:adaptive_liquid_glass/src/color_picker/color_picker_metrics.dart';
 import 'package:adaptive_liquid_glass/src/picker/picker_metrics.dart';
-import 'package:adaptive_liquid_glass/src/sheet/glass_sheet_route.dart';
-import 'package:adaptive_liquid_glass/src/layer/glass_layer.dart';
 
 import 'package:flutter/physics.dart' show SpringSimulation;
 import 'package:cupertino_ui/cupertino_ui.dart'
@@ -16,13 +14,10 @@ import 'package:adaptive_liquid_glass/src/color_picker/color_swatch_dot.dart';
 import 'color_panel.dart';
 
 import 'package:liquidum/src/glass.dart' as liquid;
-import 'package:liquidum/src/shader_program.dart';
+
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
-import 'package:adaptive_liquid_glass/adaptive_liquid_glass.dart' as glass;
 
 import 'package:adaptive_liquid_glass/src/color_picker/eyedropper.dart';
-import 'package:adaptive_liquid_glass/adaptive_liquid_glass.dart'
-    show GlassRenderMode;
 
 class ColorControl extends StatelessWidget {
   const ColorControl({
@@ -43,60 +38,54 @@ class ColorControl extends StatelessWidget {
     while (context.mounted) {
       ModalRoute<dynamic>? sheetRoute;
       final safeBottom = MediaQuery.viewPaddingOf(context).bottom;
-      final navigator = Navigator.of(context);
-      final sample = await navigator.push(
-        _ColorRoute(
-          themes: InheritedTheme.capture(from: context, to: navigator.context),
-          barrierLabel: MaterialLocalizations.of(context)
-              .modalBarrierDismissLabel,
-          detents: [
-            glass.GlassSheetDetent.contentHeight(
-              ColorPickerMetrics.sheetHeight +
-                  GlassColorPickerPanel.extraHeight +
-                  safeBottom -
-                  (supportsOpacity ? 0 : ColorPickerMetrics.opacityBlock),
-            ),
-          ],
+      final sample = await liquid.showGlassSheet<bool>(
+        context: context,
+        brightness: Theme.of(context).brightness,
+        detents: [
+          liquid.GlassSheetDetent.height(
+            ColorPickerMetrics.sheetHeight +
+                GlassColorPickerPanel.extraHeight -
+                (supportsOpacity ? 0 : ColorPickerMetrics.opacityBlock),
+          ),
+        ],
 
-          builder: (sheet) {
-            sheetRoute = ModalRoute.of(sheet);
-            return RepaintBoundary(
-              child: Material(
-                type: MaterialType.transparency,
-                child: CupertinoTheme(
-                  data: CupertinoThemeData(
-                    brightness: Theme.of(sheet).brightness,
-                    textTheme: CupertinoTextThemeData(
-                      textStyle: Theme.of(sheet).textTheme.bodyLarge!.copyWith(
-                        color: Theme.of(sheet).colorScheme.onSurface,
-                      ),
-                    ),
+        builder: (sheet) {
+          sheetRoute = ModalRoute.of(sheet);
+          return RepaintBoundary(
+            child: Material(
+              type: MaterialType.transparency,
+              child: CupertinoTheme(
+                data: CupertinoThemeData(
+                  brightness: Theme.of(sheet).brightness,
+                  textTheme: CupertinoTextThemeData(
+                    textStyle: Theme.of(sheet).textTheme.bodyLarge!
+                        .copyWith(color: Theme.of(sheet).colorScheme.onSurface),
                   ),
-                  child: Padding(
-                    padding: EdgeInsets.only(bottom: safeBottom),
-                    child: Align(
-                      alignment: Alignment.topCenter,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 386),
-                        child: GlassColorPickerPanel(
-                          value: current,
-                          supportsOpacity: supportsOpacity,
-                          title: Text(label),
-                          mode: GlassRenderMode.shader,
-                          onChanged: (c) {
-                            current = c;
-                          },
-                          onClose: () => Navigator.pop(sheet),
-                          onEyedropper: () => Navigator.pop(sheet, true),
-                        ),
+                ),
+                child: Padding(
+                  padding: EdgeInsets.only(bottom: safeBottom),
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 386),
+                      child: GlassColorPickerPanel(
+                        value: current,
+                        supportsOpacity: supportsOpacity,
+                        title: Text(label),
+
+                        onChanged: (c) {
+                          current = c;
+                        },
+                        onClose: () => Navigator.pop(sheet),
+                        onEyedropper: () => Navigator.pop(sheet, true),
                       ),
                     ),
                   ),
                 ),
               ),
-            );
-          },
-        ),
+            ),
+          );
+        },
       );
       // Keep the obscured gallery stationary during continuous colour edits.
       if (context.mounted && current != published) {
@@ -205,7 +194,7 @@ class _PackagePickerState<T extends Object> extends State<PackagePicker<T>> {
   void initState() {
     super.initState();
     // Warm the shared programs before the first menu gesture.
-    if (ShaderProgram.filtersSupported) ShaderProgram('glass.frag').load();
+    liquid.Glass.precache();
   }
 
   @override
@@ -248,6 +237,7 @@ class _PackagePickerState<T extends Object> extends State<PackagePicker<T>> {
     );
     if (!enabled) return label;
     return liquid.GlassMenuAnchor(
+      plainSource: true,
       brightness: Theme.of(context).brightness,
       items: () => [
         for (final e in widget.items.entries)
@@ -264,43 +254,6 @@ class _PackagePickerState<T extends Object> extends State<PackagePicker<T>> {
         child: FittedBox(fit: BoxFit.scaleDown, child: label),
       ),
       child: label,
-    );
-  }
-}
-
-// Keep a single frosted rendering path through opening, editing and dismissal.
-class _ColorRoute extends GlassSheetRoute<bool> {
-  _ColorRoute({
-    required this.themes,
-    required super.builder,
-    required super.detents,
-    required super.barrierLabel,
-  }) : super(
-         initialDetent: 0,
-         showGrabber: false,
-         isDismissible: true,
-         mode: GlassRenderMode.shader,
-       );
-  final CapturedThemes themes;
-  @override
-  Widget buildPage(
-    BuildContext context,
-    Animation<double> animation,
-    Animation<double> secondaryAnimation,
-  ) {
-    final page = super.buildPage(context, animation, secondaryAnimation);
-    return themes.wrap(
-      Builder(
-        builder: (context) {
-          final theme = glass.LiquidGlassTheme.of(context);
-          return GlassLayerOptOut(
-            child: glass.LiquidGlassTheme(
-              data: theme.copyWith(androidShaderBudget: 0),
-              child: page,
-            ),
-          );
-        },
-      ),
     );
   }
 }

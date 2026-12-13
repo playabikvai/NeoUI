@@ -52,6 +52,7 @@ class GlassSheetDetent {
 Future<T?> showGlassSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
+  Brightness? brightness,
   List<GlassSheetDetent> detents = const <GlassSheetDetent>[
     GlassSheetDetent.medium,
     GlassSheetDetent.large,
@@ -62,6 +63,7 @@ Future<T?> showGlassSheet<T>({
   return navigator.push(
     _GlassSheetRoute<T>(
       builder: builder,
+      brightness: brightness,
       detents: detents,
       themes: InheritedTheme.capture(from: context, to: navigator.context),
     ),
@@ -106,11 +108,13 @@ abstract final class _SheetMetrics {
 class _GlassSheetRoute<T> extends PopupRoute<T> {
   _GlassSheetRoute({
     required this.builder,
+    this.brightness,
     required this.detents,
     required this.themes,
   });
 
   final WidgetBuilder builder;
+  final Brightness? brightness;
   final List<GlassSheetDetent> detents;
   final CapturedThemes themes;
 
@@ -135,7 +139,12 @@ class _GlassSheetRoute<T> extends PopupRoute<T> {
     BuildContext context,
     Animation<double> animation,
     Animation<double> secondaryAnimation,
-  ) => themes.wrap(_GlassSheet(route: this));
+  ) => themes.wrap(
+    MediaQuery(
+      data: MediaQuery.of(context).copyWith(platformBrightness: brightness),
+      child: _GlassSheet(route: this),
+    ),
+  );
 }
 
 class _GlassSheet extends StatefulWidget {

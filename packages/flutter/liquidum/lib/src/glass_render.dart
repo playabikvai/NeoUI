@@ -1323,12 +1323,30 @@ class _GlassPasses {
           (_plainFilter.layer ??= BackdropFilterLayer())
             ..filter = ui.ImageFilter.blur(sigmaX: 8, sigmaY: 8);
       context.pushLayer(layer, (PaintingContext context, Offset _) {
+        // Keep the button tint and a thin edge on non-Impeller renderers.
+        final fill = appearance.isDark
+            ? const Color(0x99202024)
+            : const Color(0x99F2F2F7);
+        context.canvas.drawPath(path, Paint()..color = fill);
+        for (final shape in shapes) {
+          final tint = shape.tint;
+          if (tint != null)
+            context.canvas.drawRRect(
+              RRect.fromRectAndRadius(
+                shape.rect.shift(offset),
+                Radius.circular(shape.radius),
+              ),
+              Paint()..color = tint,
+            );
+        }
         context.canvas.drawPath(
           path,
           Paint()
-            ..color = appearance.isDark
-                ? const Color(0x99202024)
-                : const Color(0x99F2F2F7),
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.4
+            ..color = (appearance.isDark
+                ? const Color(0x36FFFFFF)
+                : const Color(0x24000000)),
         );
       }, Offset.zero);
     }, oldLayer: _plainClip.layer);
