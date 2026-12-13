@@ -233,8 +233,10 @@ class _GalleryState extends State<Gallery> with SingleTickerProviderStateMixin {
                                         opacity: a.drive(
                                           CurveTween(curve: Curves.easeInOut),
                                         ),
-                                        child: section == 'Buttons'
+                                        child: section != 'Controls'
                                             ? _ExitFrame(
+                                                cacheEntry:
+                                                    section == 'Navigation',
                                                 animation: a,
                                                 child: child,
                                               )
@@ -340,10 +342,14 @@ class _TitleState extends State<_Title> {
   );
 }
 
-// Cache just the outgoing page while it fades. Keep the incoming page
-// and all interactive frames live, including a cancelled pop.
+// Reuse the static navigation frame during entry and release it when interactive.
 class _ExitFrame extends StatefulWidget {
-  const _ExitFrame({required this.animation, required this.child});
+  const _ExitFrame({
+    required this.animation,
+    required this.child,
+    required this.cacheEntry,
+  });
+  final bool cacheEntry;
   final Animation<double> animation;
   final Widget child;
   @override
@@ -353,7 +359,9 @@ class _ExitFrame extends StatefulWidget {
 class _ExitFrameState extends State<_ExitFrame> {
   final controller = SnapshotController();
   void sync(AnimationStatus status) {
-    controller.allowSnapshotting = status == AnimationStatus.reverse;
+    controller.allowSnapshotting =
+        status == AnimationStatus.reverse ||
+        (widget.cacheEntry && status == AnimationStatus.forward);
   }
 
   @override

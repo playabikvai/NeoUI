@@ -1,3 +1,6 @@
+import 'package:adaptive_liquid_glass/adaptive_liquid_glass.dart'
+    show GlassSegment;
+import 'package:neoui/src/segments.dart' show GlassSegmentedControl;
 import 'package:material_ui/material_ui.dart';
 import 'package:neoui/neoui.dart';
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
@@ -19,22 +22,62 @@ class _NavigationPageState extends State<NavigationPage> {
   ];
   @override
   void dispose() {
-    selection.dispose();
     controller.dispose();
     super.dispose();
   }
 
-  int count = 3, glassTint = 0, lensTint = 0;
+  int count = 3, position = 1;
+  bool visited = false, showAction = false;
+  static const labelStyle = TextStyle(
+    fontFamily: "SFDisplay",
+    fontSize: 12,
+    height: 1,
+  );
   bool labels = true, alternate = false;
-  final selection = ValueNotifier(0);
+  int selected = 0;
   int events = 0;
+  int action = 0;
+  static const actions = [
+    ('Search', 'Search tabs', CupertinoIcons.search),
+    ('Add', 'Add tab', CupertinoIcons.plus),
+    ('Next', 'Next tab', CupertinoIcons.arrow_right),
+    ('Reset', 'Reset settings', CupertinoIcons.arrow_counterclockwise),
+  ];
+  void reset() => setState(() {
+    selected = 0;
+    events = 0;
+    count = 3;
+    position = 1;
+    showAction = false;
+    action = 0;
+    alternate = false;
+    labels = true;
+  });
+  void addTab() => setState(() {
+    if (count < tools.length) {
+      count++;
+      selected = count - 1;
+    }
+  });
   void select(int i) {
     setState(() {
       events++;
-      selection.value = i;
+      selected = i;
     });
   }
 
+  static const photos = [
+    (
+      'Library',
+      CupertinoIcons.photo_on_rectangle,
+      CupertinoIcons.photo_fill_on_rectangle_fill,
+    ),
+    (
+      'Collections',
+      CupertinoIcons.rectangle_stack,
+      CupertinoIcons.rectangle_stack_fill,
+    ),
+  ];
   static const tools = [
     ('Photo', CupertinoIcons.camera, CupertinoIcons.camera_fill),
     ('Video', CupertinoIcons.videocam, CupertinoIcons.videocam_fill),
@@ -49,51 +92,6 @@ class _NavigationPageState extends State<NavigationPage> {
     CupertinoIcons.heart_fill,
     CupertinoIcons.location_fill,
   ];
-  static const tints = [
-    null,
-    Color(0xff0086ff),
-    Color(0xff18ad88),
-    Color(0xff9a59e6),
-    Color(0xfff45470),
-  ];
-  static const names = ['Default', 'Blue', 'Mint', 'Violet', 'Rose'];
-  Widget palette(String title, int current, ValueChanged<int> change) => Wrap(
-    crossAxisAlignment: WrapCrossAlignment.center,
-    children: [
-      SizedBox(width: 68, child: Text(title)),
-      for (int i = 0; i < tints.length; i++)
-        Semantics(
-          button: true,
-          selected: i == current,
-          label: '$title ${names[i]}',
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => change(i),
-            child: SizedBox.square(
-              dimension: 44,
-              child: Center(
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 160),
-                  width: i == current ? 32 : 25,
-                  height: i == current ? 32 : 25,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: tints[i] ?? Theme.of(context).dividerColor,
-                    border: i == current
-                        ? Border.all(
-                            width: 2,
-                            color: Theme.of(context).colorScheme.onSurface,
-                          )
-                        : null,
-                  ),
-                  child: i == 0 ? const Icon(Icons.block, size: 16) : null,
-                ),
-              ),
-            ),
-          ),
-        ),
-    ],
-  );
   Widget options() {
     Widget toggle(String name, bool value, ValueChanged<bool> onChanged) =>
         SizedBox(
@@ -117,12 +115,12 @@ class _NavigationPageState extends State<NavigationPage> {
           children: [
             const Text('Number of tabs'),
             const SizedBox(height: 10),
-            NeoSegmentedControl(
+            _NavSegments(
               labels: const ['2', '3', '4', '5'],
               selectedIndex: count - 2,
               onChanged: (i) => setState(() {
                 count = i + 2;
-                if (selection.value >= count) selection.value = count - 1;
+                if (selected >= count) selected = count - 1;
               }),
             ),
             const SizedBox(height: 10),
@@ -132,9 +130,46 @@ class _NavigationPageState extends State<NavigationPage> {
               alternate,
               (v) => setState(() => alternate = v),
             ),
+            toggle(
+              'Action button',
+              showAction,
+              (v) => setState(() => showAction = v),
+            ),
+            TweenAnimationBuilder<double>(
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 280),
+              curve: Curves.easeInOutCubic,
+              tween: Tween(end: showAction ? 1 : 0),
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: _NavSegments(
+                  labels: [for (final item in actions) item.$1],
+                  selectedIndex: action,
+                  onChanged: (i) => setState(() => action = i),
+                ),
+              ),
+              builder: (_, t, child) => t == 0
+                  ? const SizedBox.shrink()
+                  : ClipRect(
+                      child: Align(
+                        heightFactor: t,
+                        alignment: Alignment.topCenter,
+                        child: IgnorePointer(
+                          ignoring: !showAction,
+                          child: Opacity(opacity: t, child: child),
+                        ),
+                      ),
+                    ),
+            ),
             const Divider(),
-            palette('Glass', glassTint, (i) => setState(() => glassTint = i)),
-            palette('Lens', lensTint, (i) => setState(() => lensTint = i)),
+            const Text('Position'),
+            const SizedBox(height: 10),
+            _NavSegments(
+              labels: const ['Left', 'Center', 'Right'],
+              selectedIndex: position,
+              onChanged: (i) => setState(() => position = i),
+            ),
           ],
         ),
       ),
@@ -151,144 +186,371 @@ class _NavigationPageState extends State<NavigationPage> {
       21 + safe.right,
       (safe.bottom - 13).clamp(21.0, double.infinity) + 6,
     );
-    final items = tools.take(count).toList();
-    Widget symbol(int i, IconData icon) => Transform.translate(
-      offset: Offset(0, labels ? 0 : 7),
-      child: Icon(alternate ? variants[i] : icon),
-    );
-    return Scaffold(
-      appBar: AppBar(title: const Text('Navigation')),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-            child: NeoSegmentedControl(
-              labels: const ['Tab scaffold', 'Tab bar'],
-              selectedIndex: standalone ? 1 : 0,
-              onChanged: (i) => setState(() {
-                standalone = i == 1;
-              }),
-            ),
-          ),
-          Expanded(
-            child: standalone
-                ? ListenableBuilder(
-                    listenable: selection,
-                    builder: (_, _) => Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        ListView(
-                          padding: EdgeInsets.fromLTRB(
-                            16,
-                            6,
-                            16,
-                            margin.bottom + 84,
-                          ),
-                          children: [
-                            const Text(
-                              'Tab bar studio',
-                              style: TextStyle(
-                                fontSize: 24,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            const SizedBox(height: 14),
-                            options(),
-                            const SizedBox(height: 14),
-                            Row(
-                              children: [
-                                AnimatedSwitcher(
-                                  duration: const Duration(milliseconds: 180),
-                                  child: Icon(
-                                    alternate
-                                        ? variants[selection.value]
-                                        : items[selection.value].$3,
-                                    key: ValueKey((selection.value, alternate)),
-                                    size: 36,
-                                    color:
-                                        tints[lensTint] ??
-                                        theme.colorScheme.primary,
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Text(
-                                    '${items[selection.value].$1}  ·  ${selection.value + 1} / $count\nSelections: $events',
-                                  ),
-                                ),
-                                TextButton(
-                                  onPressed: () => setState(() {
-                                    selection.value = 0;
-                                    events = 0;
-                                    count = 3;
-                                    glassTint = lensTint = 0;
-                                    alternate = false;
-                                    labels = true;
-                                  }),
-                                  child: const Text('Reset'),
-                                ),
-                              ],
-                            ),
-                          ],
+    final items = count == 2 ? photos : tools.take(count).toList();
+    Future<void> search() async {
+      var query = '';
+      final result = await showModalBottomSheet<int>(
+        context: context,
+        isScrollControlled: true,
+        builder: (modal) => StatefulBuilder(
+          builder: (ctx, update) {
+            final matches = items.indexed
+                .where((e) => e.$2.$1.toLowerCase().contains(query))
+                .toList();
+            return SafeArea(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  18,
+                  18,
+                  18,
+                  MediaQuery.viewInsetsOf(ctx).bottom + 12,
+                ),
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      TextField(
+                        autofocus: true,
+                        style: const TextStyle(
+                          fontFamily: 'SFDisplay',
+                          fontSize: 18,
                         ),
-                        Positioned(
-                          left: margin.left,
-                          right: margin.right,
-                          bottom: margin.bottom,
-                          child: Center(
-                            child: NeoTabBar(
-                              key: ValueKey(count),
-                              brightness: theme.brightness,
-                              reduceTransparency: !widget.glass,
-                              glassColor: tints[glassTint]?.withValues(
-                                alpha: .28,
-                              ),
-                              lensColor: tints[lensTint]?.withValues(
-                                alpha: .53,
-                              ),
-                              indicatorColor: tints[lensTint]?.withValues(
-                                alpha: .24,
-                              ),
-                              selectedIndex: selection.value,
-                              onSelected: select,
-                              onReselected: select,
-                              items: [
-                                for (final (i, item) in items.indexed)
-                                  NeoTabItem(
-                                    icon: symbol(i, item.$2),
-                                    selectedIcon: symbol(i, item.$3),
-                                    label: item.$1,
-                                    showLabel: labels,
-                                  ),
-                              ],
-                            ),
-                          ),
+                        decoration: const InputDecoration(
+                          prefixIcon: Icon(CupertinoIcons.search),
+                          hintText: 'Search tabs',
                         ),
-                      ],
-                    ),
-                  )
-                : NeoTabScaffold(
-                    controller: controller,
-                    brightness: theme.brightness,
-                    reduceTransparency: !widget.glass,
-                    minimizeOnScroll: true,
-                    barMargin: margin,
-                    backgroundColor: theme.scaffoldBackgroundColor,
-                    tabs: [
-                      for (final (name, icon, filled) in destinations)
-                        NeoTab(
-                          label: name,
-                          icon: icon,
-                          selectedIcon: filled,
-                          page: _Collection(name, filled),
+                        onChanged: (value) =>
+                            update(() => query = value.trim().toLowerCase()),
+                        onSubmitted: (_) {
+                          if (matches.isNotEmpty)
+                            Navigator.pop(modal, matches.first.$1);
+                        },
+                      ),
+                      if (matches.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.all(18),
+                          child: Text('No matching tabs'),
+                        ),
+                      for (final (i, item) in matches)
+                        ListTile(
+                          leading: Icon(alternate ? variants[i] : item.$2),
+                          title: Text(
+                            item.$1,
+                            style: labelStyle.copyWith(fontSize: 18),
+                          ),
+                          onTap: () => Navigator.pop(modal, i),
                         ),
                     ],
                   ),
-          ),
-        ],
+                ),
+              ),
+            );
+          },
+        ),
+      );
+      if (mounted && result != null) select(result);
+    }
+
+    Widget symbol(int i, IconData icon) => _StudioGlyph(
+      icon: alternate ? variants[i] : icon,
+      title: items[i].$1,
+      labels: labels,
+    );
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 320);
+    final night = controller.index == 2;
+    Widget studioBar() => Positioned(
+      left: margin.left,
+      right: margin.right,
+      bottom: margin.bottom,
+      child: SizedBox(
+        height: 64,
+        child: LayoutBuilder(
+          builder: (_, box) {
+            final width = box.maxWidth;
+            final limit = (width - (showAction ? 72 : 32)).clamp(1.0, width);
+            final barWidth = limit.clamp(
+              1.0,
+              count == 2
+                  ? 202.0
+                  : count == 3
+                  ? 278.0
+                  : 390.0,
+            );
+            final center = (width - barWidth - (showAction ? 72 : 0)) / 2;
+            final left = switch (position) {
+              0 => 0.0,
+              2 => width - barWidth,
+              _ => center,
+            };
+            final actionLeft = switch (position) {
+              0 => width - 62,
+              2 => 0.0,
+              _ => center + barWidth + 10,
+            };
+            return Stack(
+              alignment: Alignment.center,
+              children: [
+                AnimatedPositioned(
+                  duration: duration,
+                  curve: _liquid,
+                  left: left,
+                  width: barWidth,
+                  height: 62,
+                  top: 1,
+                  child: _SurfaceSwap(
+                    id: count,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: SizedBox(
+                        width: count >= 4
+                            ? barWidth.clamp(54.0 * count, 390.0)
+                            : null,
+                        child: NeoTabBar(
+                          key: ValueKey(count),
+                          brightness: theme.brightness,
+                          adaptive: false,
+                          labelStyle: labelStyle,
+                          reduceTransparency: !widget.glass,
+                          selectedIndex: selected,
+                          onSelected: select,
+                          onReselected: select,
+                          items: [
+                            for (final (i, item) in items.indexed)
+                              NeoTabItem(
+                                icon: symbol(i, item.$2),
+                                selectedIcon: symbol(i, item.$3),
+                                label: item.$1,
+                                showLabel: false, // The glyph animates the title while preserving semantics.
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                AnimatedPositioned(
+                  duration: duration,
+                  curve: _liquid,
+                  left: actionLeft,
+                  top: 1,
+                  width: 62,
+                  height: 62,
+                  child: _SurfaceSwap(
+                    id: showAction ? action : -1,
+                    child: showAction
+                        ? FittedBox(
+                            key: ValueKey('nav-action-$action'),
+                            child: NeoButton.icon(
+                              label: actions[action].$2,
+                              icon: actions[action].$3,
+                              size: NeoButtonSize.extraLarge,
+                              onPressed: switch (action) {
+                                0 => search,
+                                1 => count < tools.length ? addTab : null,
+                                2 => () => select((selected + 1) % count),
+                                _ => reset,
+                              },
+                            ),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+    return Theme(
+      data: theme.copyWith(
+        textTheme: theme.textTheme.apply(
+          fontFamily: 'SFDisplay',
+          fontSizeDelta: 2,
+        ),
+      ),
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Navigation')),
+        body: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              child: _NavSegments(
+                labels: const ['Tab scaffold', 'Tab bar'],
+                selectedIndex: standalone ? 1 : 0,
+                onChanged: (i) => setState(() {
+                  standalone = i == 1;
+                  visited |= standalone;
+                }),
+              ),
+            ),
+            Expanded(
+              child: ClipRect(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (visited)
+                      _Pane(
+                        key: const ValueKey("studio"),
+                        active: standalone,
+                        direction: 1,
+                        duration: duration,
+                        child: RepaintBoundary(
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              ListView(
+                                padding: EdgeInsets.fromLTRB(
+                                  16,
+                                  6,
+                                  16,
+                                  margin.bottom + 84,
+                                ),
+                                children: [
+                                  const Text(
+                                    'Tab bar studio',
+                                    style: TextStyle(
+                                      fontFamily: 'SFDisplay',
+                                      fontSize: 26,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 14),
+                                  options(),
+                                  const SizedBox(height: 14),
+                                  Row(
+                                    children: [
+                                      _SurfaceSwap(
+                                        id: (selected, alternate, count == 2),
+                                        child: Icon(
+                                          alternate
+                                              ? variants[selected]
+                                              : items[selected].$3,
+                                          key: ValueKey((selected, alternate)),
+                                          size: 36,
+                                          color: theme.colorScheme.primary,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: _SurfaceSwap(
+                                          id: (selected, count, events),
+                                          child: Text(
+                                            '${items[selected].$1}  ·  ${selected + 1} / $count\nSelections: $events',
+                                          ),
+                                        ),
+                                      ),
+                                      TextButton(
+                                        onPressed: reset,
+                                        child: const Text('Reset'),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                              studioBar(),
+                            ],
+                          ),
+                        ),
+                      ),
+                    _Pane(
+                      key: const ValueKey("nav"),
+                      active: !standalone,
+                      direction: -1,
+                      duration: duration,
+                      child: NeoTabScaffold(
+                        controller: controller,
+                        brightness: night ? Brightness.dark : theme.brightness,
+                        adaptive: false,
+                        glassColor: night ? const Color(0x98202450) : null,
+                        selectedColor: night ? const Color(0xffb9c8ff) : null,
+                        labelStyle: labelStyle,
+                        onTabChanged: (_) => setState(() {}),
+                        reduceTransparency: !widget.glass,
+                        minimizeOnScroll: true,
+                        barMargin: margin,
+                        backgroundColor: theme.scaffoldBackgroundColor,
+                        tabs: [
+                          for (final (name, icon, filled) in destinations)
+                            NeoTab(
+                              label: name,
+                              icon: icon,
+                              selectedIcon: filled,
+                              page: _Collection(name, filled),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
+}
+
+class _NavSegments extends StatelessWidget {
+  const _NavSegments({
+    required this.labels,
+    required this.selectedIndex,
+    required this.onChanged,
+  });
+  final List<String> labels;
+  final int selectedIndex;
+  final ValueChanged<int> onChanged;
+  @override
+  Widget build(BuildContext context) => GlassSegmentedControl<int>(
+    segments: [
+      for (final (i, name) in labels.indexed)
+        GlassSegment(
+          value: i,
+          label: Text(
+            name,
+            style: const TextStyle(fontFamily: 'SFDisplay', fontSize: 15),
+          ),
+        ),
+    ],
+    selected: selectedIndex,
+    onChanged: onChanged,
+  );
+}
+
+class _Pane extends StatelessWidget {
+  const _Pane({
+    super.key,
+    required this.active,
+    required this.child,
+    required this.direction,
+    required this.duration,
+  });
+  final bool active;
+  final Widget child;
+  final double direction;
+  final Duration duration;
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    duration: duration,
+    curve: Curves.easeInOutCubic,
+    tween: Tween(begin: direction < 0 ? 1 : 0, end: active ? 1 : 0),
+    child: RepaintBoundary(child: child),
+    builder: (_, value, content) => Offstage(
+      offstage: value == 0,
+      child: TickerMode(
+        enabled: value > 0,
+        child: IgnorePointer(
+          ignoring: !active,
+          child: FractionalTranslation(
+            translation: Offset(direction * .075 * (1 - value), 0),
+            child: Opacity(opacity: value, child: content),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class _Collection extends StatelessWidget {
@@ -319,7 +581,11 @@ class _Collection extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: 14),
           child: Text(
             name,
-            style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold),
+            style: const TextStyle(
+              fontFamily: 'SFDisplay',
+              fontSize: 32,
+              fontWeight: FontWeight.bold,
+            ),
           ),
         );
       final (title, a, b) = switch (name) {
@@ -375,7 +641,8 @@ class _Collection extends StatelessWidget {
                             title,
                             style: const TextStyle(
                               color: Colors.white,
-                              fontSize: 34,
+                              fontFamily: 'SFDisplay',
+                              fontSize: 36,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -383,7 +650,8 @@ class _Collection extends StatelessWidget {
                             'Tap $name again to return',
                             style: const TextStyle(
                               color: Colors.white,
-                              fontSize: 16,
+                              fontFamily: 'SFDisplay',
+                              fontSize: 18,
                             ),
                           ),
                         ],
@@ -414,7 +682,8 @@ class _Collection extends StatelessWidget {
                 child: Text(
                   title,
                   style: const TextStyle(
-                    fontSize: 26,
+                    fontFamily: 'SFDisplay',
+                    fontSize: 28,
                     fontWeight: FontWeight.w600,
                     color: Colors.white,
                   ),
@@ -427,4 +696,163 @@ class _Collection extends StatelessWidget {
       );
     },
   );
+}
+
+// A short overshoot with a soft landing. Position and scale only.
+const _liquid = Cubic(.22, .85, .31, 1.075);
+
+class _StudioGlyph extends StatelessWidget {
+  const _StudioGlyph({
+    required this.icon,
+    required this.title,
+    required this.labels,
+  });
+  final IconData icon;
+  final String title;
+  final bool labels;
+  @override
+  Widget build(BuildContext context) {
+    final time = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 260);
+    final color = IconTheme.of(context).color;
+    return SizedBox.expand(
+      child: Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.center,
+        children: [
+          AnimatedSlide(
+            duration: time,
+            curve: _liquid,
+            offset: Offset(0, labels ? -.19 : 0),
+            child: AnimatedSwitcher(
+              duration: time,
+              reverseDuration: time ~/ 2,
+              transitionBuilder: _glyphTransition,
+              child: Icon(icon, key: ValueKey(icon)),
+            ),
+          ),
+          Positioned(
+            top: 41,
+            left: -10,
+            right: -10,
+            child: AnimatedSlide(
+              offset: Offset(0, labels ? 0 : -.45),
+              curve: Curves.easeOutCubic,
+              duration: time,
+              child: AnimatedOpacity(
+                opacity: labels ? 1 : 0,
+                duration: time,
+                curve: Curves.easeInOut,
+                child: Text(
+                  title,
+                  style: _NavigationPageState.labelStyle.copyWith(color: color),
+                  textScaler: TextScaler.noScaling,
+                  softWrap: false,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static Widget _glyphTransition(Widget child, Animation<double> animation) =>
+      FadeTransition(
+        opacity: animation,
+        child: ScaleTransition(
+          scale: Tween(
+            begin: .64,
+            end: 1.0,
+          ).animate(animation.drive(CurveTween(curve: _liquid))),
+          child: child,
+        ),
+      );
+}
+
+// Keep a single live material. If another change arrives during the dip,
+// replace the pending target without restarting the animation.
+class _SurfaceSwap extends StatefulWidget {
+  const _SurfaceSwap({required this.id, required this.child});
+  final Object id;
+  final Widget child;
+  @override
+  State<_SurfaceSwap> createState() => _SurfaceSwapState();
+}
+
+class _SurfaceSwapState extends State<_SurfaceSwap>
+    with SingleTickerProviderStateMixin {
+  late final progress = AnimationController(
+    vsync: this,
+    value: 1,
+    duration: const Duration(milliseconds: 230),
+    reverseDuration: const Duration(milliseconds: 92),
+  )..addStatusListener(_status);
+  late Object current = widget.id;
+  late Widget shown = widget.child;
+  bool get empty => current == -1;
+  void _status(AnimationStatus status) {
+    if (status != AnimationStatus.dismissed || !mounted || current == widget.id)
+      return;
+    setState(() {
+      current = widget.id;
+      shown = widget.child;
+    });
+    if (!empty) progress.forward();
+  }
+
+  @override
+  void didUpdateWidget(_SurfaceSwap old) {
+    super.didUpdateWidget(old);
+    if (current == widget.id ||
+        empty ||
+        MediaQuery.disableAnimationsOf(context)) {
+      current = widget.id;
+      shown = widget.child;
+      if (MediaQuery.disableAnimationsOf(context)) {
+        progress.value = 1;
+      } else if (!empty &&
+          (old.id == -1 ||
+              !progress.isCompleted &&
+                  progress.status != AnimationStatus.forward)) {
+        progress.forward(from: old.id == -1 ? 0 : null);
+      }
+    } else if (progress.status != AnimationStatus.reverse) {
+      if (progress.isDismissed) {
+        current = widget.id;
+        shown = widget.child;
+        progress.forward();
+      } else {
+        progress.reverse();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    progress.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final child = shown;
+    final compact = widget.id == -1 || current == -1 || child is! FittedBox;
+    return IgnorePointer(
+      ignoring: current != widget.id,
+      child: FadeTransition(
+        opacity: progress,
+        child: ScaleTransition(
+          scale: Tween(
+            begin: compact ? .72 : .92,
+            end: 1.0,
+          ).animate(progress.drive(CurveTween(curve: _liquid))),
+          child: child,
+        ),
+      ),
+    );
+  }
 }

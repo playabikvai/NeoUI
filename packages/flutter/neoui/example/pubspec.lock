@@ -2,7 +2,7 @@
 # See https://dart.dev/tools/pub/glossary#lockfile
 packages:
   adaptive_liquid_glass:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: adaptive_liquid_glass
       sha256: "1c3815105063b10a70c74f8e5a32d810fd366f60b851d86b231f5a413002b275"
