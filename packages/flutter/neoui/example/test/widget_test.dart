@@ -158,7 +158,22 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Weekly'), findsOneWidget);
     await tester.binding.handlePopRoute();
+    await tester.pump();
+    final label = find.byKey(const ValueKey('liquidum-anchor-label'));
+    double alpha() => tester.widget<FadeTransition>(label).opacity.value;
+    bool restored = false;
+    for (var frame = 0; frame < 50; frame++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      if (find.text('Weekly').evaluate().isNotEmpty) {
+        expect(alpha(), 0);
+      } else if (alpha() > 0 && alpha() < 1) {
+        restored = true;
+        break;
+      }
+    }
+    expect(restored, isTrue);
     await tester.pumpAndSettle();
+    expect(alpha(), 1);
     expect(find.text('Weekly'), findsNothing);
     await tester.tap(find.text('Never'));
     await tester.pumpAndSettle();

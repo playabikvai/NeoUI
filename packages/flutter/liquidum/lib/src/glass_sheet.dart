@@ -54,6 +54,7 @@ Future<T?> showGlassSheet<T>({
   required WidgetBuilder builder,
   Brightness? brightness,
   bool floatingGlass = false,
+  Widget? floatingSurface,
   List<GlassSheetDetent> detents = const <GlassSheetDetent>[
     GlassSheetDetent.medium,
     GlassSheetDetent.large,
@@ -66,6 +67,7 @@ Future<T?> showGlassSheet<T>({
       builder: builder,
       brightness: brightness,
       floatingGlass: floatingGlass,
+      floatingSurface: floatingSurface,
       detents: detents,
       themes: InheritedTheme.capture(from: context, to: navigator.context),
     ),
@@ -112,6 +114,7 @@ class _GlassSheetRoute<T> extends PopupRoute<T> {
     required this.builder,
     this.brightness,
     required this.floatingGlass,
+    this.floatingSurface,
     required this.detents,
     required this.themes,
   });
@@ -119,6 +122,7 @@ class _GlassSheetRoute<T> extends PopupRoute<T> {
   final WidgetBuilder builder;
   final Brightness? brightness;
   final bool floatingGlass;
+  final Widget? floatingSurface;
   final List<GlassSheetDetent> detents;
   final CapturedThemes themes;
 
@@ -450,13 +454,17 @@ class _GlassSheetState extends State<_GlassSheet>
       child: Stack(
         fit: StackFit.expand,
         children: <Widget>[
-          if (fill < 1)
+          if (widget.route.floatingGlass &&
+              widget.route.floatingSurface != null)
+            widget.route.floatingSurface!
+          else if (fill < 1)
             Glass._sheet(
               radius: _SheetMetrics.topRadius,
               bottomRadius: bottomRadius,
               child: const SizedBox.expand(),
             ),
-          if (widget.route.floatingGlass)
+          if (widget.route.floatingGlass &&
+              widget.route.floatingSurface == null)
             DecoratedBox(
               decoration: BoxDecoration(
                 borderRadius: corners,

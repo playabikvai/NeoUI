@@ -766,12 +766,27 @@ class _GlassPasses {
     }
 
     final Rect bounds = boundsOf(shapes);
-    // The Android shader filter samples screen coordinates. A retained
-    // scrolling group or an opacity layer can have a different origin.
-    // Paint small button groups in local coordinates throughout their lives.
-    if (!overlay &&
+    // Keep the original Liquidum passes isolated per small Android group.
+    // Opacity saveLayers have their own origin, so use local frost there.
+    final buttonGroup =
+        !overlay &&
         defaultTargetPlatform == TargetPlatform.android &&
-        shapes.every((shape) => shape.box != null && shape.height <= 64)) {
+        shapes.every((shape) => shape.box != null && shape.height <= 64);
+    bool underFade() {
+      for (
+        RenderObject? node = owner.parent;
+        node != null;
+        node = node.parent
+      ) {
+        if (node is RenderOpacity && node.opacity < 1 ||
+            node is RenderAnimatedOpacity && node.opacity.value < 1)
+          return true;
+      }
+      return false;
+    }
+
+    if (buttonGroup &&
+        (program == null || !ShaderProgram.filtersSupported || underFade())) {
       final blur = shapes.length == 1 && shapes.first.tint == null;
       clear(keepLocalBlur: blur);
       if (blur) {
@@ -1014,12 +1029,14 @@ class _GlassPasses {
     // and the shader's light one over it, putting the backdrop back outside
     // the glass's frost, both from the backdrop as it was.
     final Matrix4 toRoot = owner.getTransformTo(null);
-    final GlassShare? share = _shareFor(
-      owner,
-      MatrixUtils.transformRect(toRoot, bounds.shift(-offset)),
-      bounds.shift(-offset),
-      alone: alone,
-    );
+    final GlassShare? share = buttonGroup
+        ? null
+        : _shareFor(
+            owner,
+            MatrixUtils.transformRect(toRoot, bounds.shift(-offset)),
+            bounds.shift(-offset),
+            alone: alone,
+          );
     final BackdropKey frostKey = share?.frostKey ?? _frostCapture;
     final GlassPassLayer heavy = (_frostHeavy.layer ??= GlassPassLayer())
       ..backdropKey = frostKey;
@@ -2295,6 +2312,8 @@ class _RenderGlass extends RenderProxyBox {
 /// A [GlassGroup]: draws its glass, a glass per style of up to eight shapes,
 /// before its child.
 class _RenderGlassGroup extends RenderProxyBox {
+  @override
+  bool get isRepaintBoundary => defaultTargetPlatform == TargetPlatform.android;
   _RenderGlassGroup({
     required this.hub,
     required this._spacing,

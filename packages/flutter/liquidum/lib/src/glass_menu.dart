@@ -737,7 +737,7 @@ class _GlassMenuOverlayState extends State<_GlassMenuOverlay>
         : (elapsed - _last!).inMicroseconds / 1e6;
     _last = elapsed;
     _progress.step(dt);
-    widget.onProgress?.call(_progress.value.clamp(0.0, 1.0));
+    widget.onProgress?.call(_closing ? 1.0 : _progress.value.clamp(0.0, 1.0));
     _narrow.step(dt);
     _y.step(dt);
     _subSpring.step(dt);
@@ -1152,84 +1152,111 @@ class _GlassMenuOverlayState extends State<_GlassMenuOverlay>
     required double shown,
   }) {
     final double p = _progress.value;
+    final tail = widget.plainSource && _closing
+        ? 1 - const Interval(.06, .48, curve: Curves.easeInOut).transform(shown)
+        : 0.0;
     return Positioned.fromRect(
       rect: menuRect,
-      child: GlassPresence(
-        amount: AlwaysStoppedAnimation(
-          widget.plainSource
-              ? const Interval(
-                  .06,
-                  .37,
-                  curve: Curves.easeInOut,
-                ).transform(shown)
-              : 1,
-        ),
-        child: Glass._fed(
-          _feed,
-          radius: radius,
-          brightness: null,
-          interactive: !_closing,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(radius),
-            child: OverflowBox(
-              alignment: Alignment.topCenter,
-              maxWidth: double.infinity,
-              maxHeight: double.infinity,
-              child: Transform.scale(
-                scale: scale,
-                alignment: Alignment.topCenter,
-                child: _blurred(
-                  shown,
-                  SizedBox(
-                    width: _MenuMetrics.width,
-                    height: menu.height,
-                    child: _sub != null
-                        ? GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: _closeSub,
-                            child: Opacity(
-                              opacity: 1 - 0.55 * q.clamp(0.0, 1.0),
-                              child: IgnorePointer(
-                                child: _GlassMenuList(
-                                  groups: _groups,
-                                  tiles: _tiles,
-                                  dark: dark,
-                                  hidden: _sub,
-                                  highlight: null,
-                                  onHighlight: (_) {},
-                                  onChoose: (_) {},
-                                ),
-                              ),
-                            ),
-                          )
-                        : IgnorePointer(
-                            ignoring: _closing || p < 0.5,
-                            child:
-                                widget.plainSource &&
-                                    _groups.length == 1 &&
-                                    _tiles.isEmpty
-                                ? _SlidingChoices(
-                                    items: _groups.single,
-                                    dark: dark,
-                                    highlight: _highlight,
-                                    onChoose: _choose,
-                                  )
-                                : _GlassMenuList(
-                                    groups: _groups,
-                                    tiles: _tiles,
-                                    dark: dark,
-                                    highlight: _highlight,
-                                    onHighlight: (GlassMenuItem? item) =>
-                                        setState(() => _highlight = item),
-                                    onChoose: _choose,
+      child: Stack(
+        fit: StackFit.expand,
+        clipBehavior: Clip.none,
+        children: [
+          if (tail > 0 && tail < 1)
+            DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(radius),
+                boxShadow: [
+                  BoxShadow(
+                    color:
+                        (dark
+                                ? const Color(0xffaaaaae)
+                                : const Color(0xffffffff))
+                            .withValues(alpha: .48 * tail * (1 - tail)),
+                    blurRadius: 2 + 10 * tail,
+                  ),
+                ],
+              ),
+            ),
+          GlassPresence(
+            amount: AlwaysStoppedAnimation(
+              widget.plainSource && _closing
+                  ? 1 - tail
+                  : widget.plainSource
+                  ? const Interval(
+                      .06,
+                      .37,
+                      curve: Curves.easeInOut,
+                    ).transform(shown)
+                  : 1,
+            ),
+            child: Glass._fed(
+              _feed,
+              radius: radius,
+              brightness: null,
+              interactive: !_closing,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(radius),
+                child: OverflowBox(
+                  alignment: Alignment.topCenter,
+                  maxWidth: double.infinity,
+                  maxHeight: double.infinity,
+                  child: Transform.scale(
+                    scale: scale,
+                    alignment: Alignment.topCenter,
+                    child: _blurred(
+                      shown,
+                      SizedBox(
+                        width: _MenuMetrics.width,
+                        height: menu.height,
+                        child: _sub != null
+                            ? GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: _closeSub,
+                                child: Opacity(
+                                  opacity: 1 - 0.55 * q.clamp(0.0, 1.0),
+                                  child: IgnorePointer(
+                                    child: _GlassMenuList(
+                                      groups: _groups,
+                                      tiles: _tiles,
+                                      dark: dark,
+                                      hidden: _sub,
+                                      highlight: null,
+                                      onHighlight: (_) {},
+                                      onChoose: (_) {},
+                                    ),
                                   ),
-                          ),
+                                ),
+                              )
+                            : IgnorePointer(
+                                ignoring: _closing || p < 0.5,
+                                child:
+                                    widget.plainSource &&
+                                        _groups.length == 1 &&
+                                        _tiles.isEmpty
+                                    ? _SlidingChoices(
+                                        items: _groups.single,
+                                        dark: dark,
+                                        highlight: _highlight,
+                                        onChoose: _choose,
+                                      )
+                                    : _GlassMenuList(
+                                        groups: _groups,
+                                        tiles: _tiles,
+                                        dark: dark,
+                                        highlight: _highlight,
+                                        onHighlight: (GlassMenuItem? item) =>
+                                            setState(() => _highlight = item),
+                                        onChoose: _choose,
+                                      ),
+                              ),
+                      ),
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -1859,7 +1886,8 @@ class GlassMenuAnchor extends StatefulWidget {
   State<GlassMenuAnchor> createState() => _GlassMenuAnchorState();
 }
 
-class _GlassMenuAnchorState extends State<GlassMenuAnchor> {
+class _GlassMenuAnchorState extends State<GlassMenuAnchor>
+    with SingleTickerProviderStateMixin {
   GlobalKey<_GlassMenuOverlayState>? _menu;
   int? _pointer;
   Offset _downAt = Offset.zero;
@@ -1878,7 +1906,11 @@ class _GlassMenuAnchorState extends State<GlassMenuAnchor> {
   }
 
   // Fade the actual trigger, so selection changes never flash an old label.
-  final _labelOpacity = ValueNotifier<double>(1);
+  late final _labelOpacity = AnimationController(
+    vsync: this,
+    value: 1,
+    duration: const Duration(milliseconds: 145),
+  );
   LocalHistoryEntry? _history;
   void _dismiss() {
     final key = _menu;
@@ -1921,6 +1953,7 @@ class _GlassMenuAnchorState extends State<GlassMenuAnchor> {
       );
       route.addLocalHistoryEntry(_history!);
     }
+    if (widget.plainSource) _labelOpacity.stop();
     setState(() {
       _menu = _showGlassMenu(
         plainSource: widget.plainSource,
@@ -1943,7 +1976,8 @@ class _GlassMenuAnchorState extends State<GlassMenuAnchor> {
         sourceContent: widget.sourceContent,
         onClosed: () {
           _menu = null;
-          if (mounted) _labelOpacity.value = 1;
+          if (mounted && widget.plainSource)
+            _labelOpacity.animateTo(1, curve: Curves.easeOut);
           _history?.remove();
           if (mounted) setState(() {});
         },
@@ -2006,11 +2040,10 @@ class _GlassMenuAnchorState extends State<GlassMenuAnchor> {
     Widget child = _GlassHiddenScope(
       hidden: open || _GlassHiddenScope.above(context),
       child: widget.plainSource
-          ? ValueListenableBuilder<double>(
-              valueListenable: _labelOpacity,
+          ? FadeTransition(
+              key: const ValueKey('liquidum-anchor-label'),
+              opacity: _labelOpacity,
               child: widget.child,
-              builder: (_, alpha, child) =>
-                  Opacity(opacity: alpha, child: child),
             )
           : _Hidden(hidden: open, child: widget.child),
     );

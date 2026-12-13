@@ -7,7 +7,4 @@ NeoUI also enables sliding selection for text anchors, supplies custom
 button content with host-managed input, propagates sheet brightness, and
 preserves tinted glass in the blur fallback. Other menus use stock motion.
 
-For NeoUI Android buttons (small non-overlay groups), glass_render uses
-local coordinates, a clipped blur for single untinted buttons, and one
-shared outline for adjoining buttons. Sheets can opt into floatingGlass
-at tall detents. Text pickers use the actual label as the animation source.
+Small Android groups use isolated Liquidum shader passes, refresh during scrolling and fall back to local frost during opacity transitions. Floating sheets can supply their own surface. Text anchors fade back after dismissal.

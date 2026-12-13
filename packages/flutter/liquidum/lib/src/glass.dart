@@ -586,9 +586,27 @@ class _GlassGroupState extends State<GlassGroup>
     });
   }
 
+  ScrollPosition? _scroll;
+  Animation<double>? _route;
+  void _transition(AnimationStatus status) => _refreshPosition();
+  void _refreshPosition() => _repaint.notify();
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      final route = ModalRoute.of(context)?.animation;
+      if (route != _route) {
+        _route?.removeStatusListener(_transition);
+        _route = route;
+        _route?.addStatusListener(_transition);
+      }
+      final next = Scrollable.maybeOf(context)?.position;
+      if (next != _scroll) {
+        _scroll?.removeListener(_refreshPosition);
+        _scroll = next;
+        _scroll?.addListener(_refreshPosition);
+      }
+    }
     _configure();
   }
 
@@ -682,6 +700,8 @@ class _GlassGroupState extends State<GlassGroup>
 
   @override
   void dispose() {
+    _route?.removeStatusListener(_transition);
+    _scroll?.removeListener(_refreshPosition);
     _sampler.dispose();
     _ticker.dispose();
     _repaint.dispose();

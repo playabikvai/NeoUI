@@ -13,6 +13,10 @@ import 'package:adaptive_liquid_glass/src/color_picker/color_swatch_dot.dart';
 
 import 'color_panel.dart';
 
+import 'package:adaptive_liquid_glass/adaptive_liquid_glass.dart' as ag;
+import 'package:adaptive_liquid_glass/src/layer/glass_layer.dart';
+import 'package:adaptive_liquid_glass/src/sheet/sheet_metrics.dart';
+
 import 'package:liquidum/src/glass.dart' as liquid;
 
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
@@ -40,6 +44,22 @@ class ColorControl extends StatelessWidget {
       final safeBottom = MediaQuery.viewPaddingOf(context).bottom;
       final sample = await liquid.showGlassSheet<bool>(
         floatingGlass: true,
+        // Liquidum moves the panel. Only its stationary material uses
+        // the dev.19 adaptive sheet surface (insets are already applied).
+        floatingSurface: GlassLayerOptOut(
+          child: ag.LiquidGlassTheme(
+            data: ag.LiquidGlassTheme.of(context)
+                .copyWith(androidShaderBudget: 0),
+            child: ag.GlassGroup(
+              mode: ag.GlassRenderMode.shader,
+              child: ag.LiquidGlass(
+                mode: ag.GlassRenderMode.shader,
+                shape: ag.GlassShape.rect(SheetMetrics.cornerRadius),
+                child: const SizedBox.expand(),
+              ),
+            ),
+          ),
+        ),
         context: context,
         brightness: Theme.of(context).brightness,
         detents: [
