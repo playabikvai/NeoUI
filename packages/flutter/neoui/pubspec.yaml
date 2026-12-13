@@ -10,6 +10,8 @@ dependencies:
     sdk: flutter
   cupertino_native_better: 2.22.0
   adaptive_liquid_glass: 0.8.0
+  liquidum:
+    path: ../liquidum
   cupertino_ui: ^1.1.8
   material_ui: ^1.11.1
 dev_dependencies:

@@ -1,0 +1,38 @@
+name: liquidum
+description: >-
+  Apple's iOS 26 Liquid Glass for Flutter, measured against UIKit: glass,
+  buttons, controls, tab and navigation bars, menus, sheets, alerts and
+  popovers.
+version: 1.1.0
+repository: https://github.com/mohamedalsamrai/liquidum
+issue_tracker: https://github.com/mohamedalsamrai/liquidum/issues
+topics:
+  - liquid-glass
+  - tab-bar
+  - cupertino
+  - ios
+  - glassmorphism
+platforms:
+  android:
+  ios:
+
+environment:
+  sdk: ^3.12.2
+  flutter: ">=3.47.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+# For information on the generic Dart part of this file, see the
+# following page: https://dart.dev/tools/pub/pubspec
+
+flutter:
+  shaders:
+    - shaders/glass.frag
+    - shaders/field.frag
+    - shaders/backdrop.frag
+    - shaders/vibrant.frag
+    - shaders/lens.frag
+    - shaders/scroll_edge.frag
+    - shaders/popover_shadow.frag

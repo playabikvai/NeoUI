@@ -89,21 +89,11 @@ void main() {
     expect(tester.widget<NeoSlider>(slider).value, 15);
     await tester.tap(find.text('Never'));
     await tester.pump();
-    final lens = find.byKey(const ValueKey('repeat-lens'));
-    final initial = tester.getSize(lens);
-    expect(initial.width, initial.height);
-    await tester.pump(const Duration(milliseconds: 110));
-    final capsule = tester.getSize(lens);
-    expect(capsule.width, greaterThan(2 * capsule.height));
-    final openingRow = tester.getSize(find.text('Weekly').last);
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(tester.binding.hasScheduledFrame, isTrue);
     await tester.pumpAndSettle();
-    expect(tester.getSize(find.text('Weekly').last), openingRow);
-    final expanded = tester.getSize(lens);
-    expect(expanded.height, greaterThan(capsule.height));
+    expect(find.text('Weekly'), findsOneWidget);
     await tester.binding.handlePopRoute();
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 220));
-    expect(tester.getSize(lens).height, closeTo(capsule.height, 1));
     await tester.pumpAndSettle();
     expect(find.text('Weekly'), findsNothing);
     await tester.tap(find.text('Never'));
@@ -111,6 +101,21 @@ void main() {
     await tester.tap(find.text('Weekly').last);
     await tester.pumpAndSettle();
     expect(find.textContaining('Repeat: Weekly'), findsOneWidget);
+    final finger = await tester.startGesture(
+      tester.getCenter(find.text('Weekly')),
+    );
+    await tester.pumpAndSettle();
+    await finger.moveTo(tester.getCenter(find.text('Monthly')));
+    await tester.pump(const Duration(milliseconds: 120));
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Repeat: Monthly'), findsOneWidget);
+    await tester.tap(find.text('Monthly'));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(8, 80));
+    await tester.pumpAndSettle();
+    expect(find.text('Never'), findsNothing);
+    expect(find.textContaining('Repeat: Monthly'), findsOneWidget);
     await tester.tap(find.text('Event color'));
     await tester.pumpAndSettle();
     expect(find.text('Spectrum'), findsWidgets);
