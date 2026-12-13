@@ -75,6 +75,9 @@ class _GalleryState extends State<Gallery> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
+    // Android stretch applies a post-paint transform that moves the
+    // backdrop independently of the screen-space Liquidum shaders.
+    scrollBehavior: const MaterialScrollBehavior().copyWith(overscroll: false),
     title: "NeoUI",
     debugShowCheckedModeBanner: false,
     themeAnimationDuration: const Duration(milliseconds: 240),
@@ -221,7 +224,12 @@ class _GalleryState extends State<Gallery> with SingleTickerProviderStateMixin {
                                         opacity: a.drive(
                                           CurveTween(curve: Curves.easeInOut),
                                         ),
-                                        child: RepaintBoundary(child: child),
+                                        child: buttons
+                                            ? _ExitFrame(
+                                                animation: a,
+                                                child: child,
+                                              )
+                                            : RepaintBoundary(child: child),
                                       ),
                                   pageBuilder: (_, _, _) => NeoTheme(
                                     glassEnabled: glass,
@@ -318,5 +326,53 @@ class _TitleState extends State<_Title> {
         fontWeight: FontWeight.w700,
       ),
     ),
+  );
+}
+
+// Cache just the outgoing page while it fades. Keep the incoming page
+// and all interactive frames live, including a cancelled pop.
+class _ExitFrame extends StatefulWidget {
+  const _ExitFrame({required this.animation, required this.child});
+  final Animation<double> animation;
+  final Widget child;
+  @override
+  State<_ExitFrame> createState() => _ExitFrameState();
+}
+
+class _ExitFrameState extends State<_ExitFrame> {
+  final controller = SnapshotController();
+  void sync(AnimationStatus status) {
+    controller.allowSnapshotting = status == AnimationStatus.reverse;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    widget.animation.addStatusListener(sync);
+    sync(widget.animation.status);
+  }
+
+  @override
+  void didUpdateWidget(_ExitFrame oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.animation != widget.animation) {
+      oldWidget.animation.removeStatusListener(sync);
+      widget.animation.addStatusListener(sync);
+      sync(widget.animation.status);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.animation.removeStatusListener(sync);
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SnapshotWidget(
+    controller: controller,
+    mode: SnapshotMode.permissive,
+    child: RepaintBoundary(child: widget.child),
   );
 }

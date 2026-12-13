@@ -549,7 +549,9 @@ class _GlassSheetState extends State<_GlassSheet>
                   onVerticalDragUpdate: _dragUpdate,
                   onVerticalDragEnd: _dragEnd,
                   onVerticalDragCancel: () => _dragEnd(DragEndDetails()),
-                  child: sheet,
+                  child: widget.route.floatingSurface == null
+                      ? sheet
+                      : RepaintBoundary(child: sheet),
                 ),
               ),
             ),

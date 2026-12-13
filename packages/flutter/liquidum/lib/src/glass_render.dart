@@ -860,7 +860,10 @@ class _GlassPasses {
     final (double, double, double) rim = appearance.platterRim;
     // (A popover's glass casts none: UIKit masks it to its outline; its
     // own shadow view lies under it.)
-    final double shadow = isClear || arrow != null ? 0 : appearance.shadow;
+    final edge = owner is _RenderGlassGroup ? owner.hub.edgeStrength : 1.0;
+    final double shadow = isClear || arrow != null
+        ? 0
+        : appearance.shadow * edge;
     // How far past its shapes' bounds glass melting them together may reach:
     // their smooth union (see the shader's groupAt) bulges out by up to a
     // quarter of the spacing.
@@ -914,7 +917,7 @@ class _GlassPasses {
         ..face.set(face.$1, face.$2, face.$3, face.$4)
         // The shadow, in its own pass, at full strength (it is drawn at
         // its own).
-        ..rim.set(rim.$1, rim.$2, rim.$3, pass < 0 ? 1 : 0)
+        ..rim.set(rim.$1, rim.$2, rim.$3, pass < 0 ? 1 : edge)
         ..shadow.set(
           _GlassOptics.shadowOffset,
           _GlassOptics.shadowSigma,

@@ -23,6 +23,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      expect(find.byType(StretchingOverscrollIndicator), findsNothing);
       final preview = find.byKey(const ValueKey('button-preview'));
       final demo = find.descendant(
         of: preview,
@@ -58,6 +59,22 @@ void main() {
         find.descendant(of: demo, matching: find.byType(liquid.GlassButton)),
         findsOneWidget,
       );
+      for (final dy in [-1600.0, 1600.0]) {
+        await tester.fling(find.byType(ListView).last, Offset(0, dy), 2600);
+        await tester.pumpAndSettle();
+        expect(find.byType(StretchingOverscrollIndicator), findsNothing);
+      }
+      await tester.pageBack();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 64));
+      expect(
+        tester
+            .widgetList<SnapshotWidget>(find.byType(SnapshotWidget))
+            .any((w) => w.controller.allowSnapshotting),
+        isTrue,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Display settings'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
@@ -162,15 +179,23 @@ void main() {
     final label = find.byKey(const ValueKey('liquidum-anchor-label'));
     double alpha() => tester.widget<FadeTransition>(label).opacity.value;
     bool restored = false;
+    var dimmed = false;
     for (var frame = 0; frame < 50; frame++) {
       await tester.pump(const Duration(milliseconds: 16));
       if (find.text('Weekly').evaluate().isNotEmpty) {
         expect(alpha(), 0);
+        final group = tester.widget<liquid.GlassGroup>(
+          find
+              .ancestor(of: platter, matching: find.byType(liquid.GlassGroup))
+              .first,
+        );
+        if (group.edgeStrength > 0 && group.edgeStrength < 1) dimmed = true;
       } else if (alpha() > 0 && alpha() < 1) {
         restored = true;
         break;
       }
     }
+    expect(dimmed, isTrue);
     expect(restored, isTrue);
     await tester.pumpAndSettle();
     expect(alpha(), 1);

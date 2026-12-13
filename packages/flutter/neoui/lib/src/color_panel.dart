@@ -369,14 +369,7 @@ class _GlassColorPickerPanelState extends State<GlassColorPickerPanel> {
         Flexible(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 9),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(26),
-                color:
-                    MediaQuery.platformBrightnessOf(context) == Brightness.dark
-                    ? const Color(0x12ffffff)
-                    : const Color(0x37ffffff),
-              ),
+            child: RepaintBoundary(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.only(top: 7),
                 child: Column(
@@ -547,15 +540,17 @@ class _GlassColorPickerPanelState extends State<GlassColorPickerPanel> {
     Widget action(IconData icon, String label, VoidCallback? tap) =>
         SizedBox.square(
           dimension: 42,
-          child: liquid.GlassButton(
-            icon: icon,
-            semanticLabel: label,
-            onPressed: tap,
-            size: liquid.GlassButtonSize.large,
+          child: liquid.GlassGroup(
+            brightness: MediaQuery.platformBrightnessOf(context),
+            child: liquid.GlassButton(
+              icon: icon,
+              semanticLabel: label,
+              onPressed: tap,
+              size: liquid.GlassButtonSize.large,
+            ),
           ),
         );
-    return liquid.GlassGroup(
-      brightness: MediaQuery.platformBrightnessOf(context),
+    return RepaintBoundary(
       child: SizedBox(
         height: GlassColorPickerPanel._headerHeight,
         child: Padding(

@@ -18,7 +18,7 @@ uniform vec2 uSize;      // capture size in pixels (set by the engine)
 uniform vec4 uPass;      // pass (0 glass; 1 frost; 2 the light blur across, then 3 the frost, its light blur down; -1 the shadow, painted), pixels per point, shape count, ovalization
 uniform vec4 uOptics;    // inner refraction and its height (points), spacing (pixels), refraction (0 to 1)
 uniform vec4 uFace;      // face: luma black and white points, fill alpha, fill gray
-uniform vec4 uRim;       // rim matrix: chroma gain, luma weight, lift; shadow strength
+uniform vec4 uRim;       // rim matrix: chroma gain, luma weight, lift; rim or shadow strength
 uniform vec4 uShadow;    // shadow: offset, sigma, center, reach (points)
 uniform vec4 uMore;      // face chroma gain, pressed shape + 1 (0: none), rim curvature, press wash
 uniform vec4 uFrost;     // frost: full depth, light blur sigma (points), ramp power; label count
@@ -436,7 +436,7 @@ void main() {
     // its width there.
     float dp = depth / k / max(length(slope), 0.25);
     if (dp < kRimHeight + 0.5 / k) {
-      c = rimLight(c, dp, n, k, uMore.z, uRim.xyz, amount);
+      c = rimLight(c, dp, n, k, uMore.z, uRim.xyz, amount * uRim.w);
     }
     // The press, over the pressed shape (and a little into a neck from it,
     // as a tint): its wash, and the glow under the finger.

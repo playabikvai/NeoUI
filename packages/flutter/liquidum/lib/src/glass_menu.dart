@@ -923,6 +923,13 @@ class _GlassMenuOverlayState extends State<_GlassMenuOverlay>
           ),
         ),
         GlassGroup(
+          edgeStrength: widget.plainSource && _closing
+              ? const Interval(
+                  .50,
+                  .86,
+                  curve: Curves.easeInOut,
+                ).transform(shown)
+              : 1,
           spacing: _MorphSprings.spacing,
           brightness: media.platformBrightness,
           child: Stack(

@@ -541,9 +541,12 @@ class GlassGroup extends StatefulWidget {
   const GlassGroup({
     super.key,
     this.spacing = 0,
+    this.edgeStrength = 1,
     this.brightness,
     required this.child,
   });
+
+  final double edgeStrength;
 
   /// How close glass must come to melt (points): UIKit's `spacing`, 0 by
   /// default (glass melts only where it touches).
@@ -617,6 +620,10 @@ class _GlassGroupState extends State<GlassGroup>
   }
 
   void _configure() {
+    if (_hub.edgeStrength != widget.edgeStrength) {
+      _hub.edgeStrength = widget.edgeStrength;
+      _hub.group?.markNeedsPaint();
+    }
     final Brightness? forced = widget.brightness;
     _appearance
       ..adaptive = forced == null
@@ -733,6 +740,7 @@ class _Repaint extends ChangeNotifier {
 
 /// What a group's glass and its render object share: the glass in it.
 class _GlassHub {
+  double edgeStrength = 1;
   final Set<_RenderGlass> members = <_RenderGlass>{};
   _RenderGlassGroup? group;
 
