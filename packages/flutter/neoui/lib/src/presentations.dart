@@ -15,7 +15,10 @@ import 'package:adaptive_liquid_glass/src/color_picker/color_swatch_dot.dart';
 
 import 'color_panel.dart';
 
-import 'package:adaptive_liquid_glass/src/menu/glass_menu_anchor.dart';
+import 'dart:ui' show ImageFilter, lerpDouble;
+import 'dart:math' as math;
+
+import 'package:adaptive_liquid_glass/src/menu/glass_menu_row.dart';
 
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:adaptive_liquid_glass/adaptive_liquid_glass.dart' as glass;
@@ -39,6 +42,7 @@ class ColorControl extends StatelessWidget {
 
   Future<void> _show(BuildContext context) async {
     var current = value;
+    var published = value;
     while (context.mounted) {
       ModalRoute<dynamic>? sheetRoute;
       final safeBottom = MediaQuery.viewPaddingOf(context).bottom;
@@ -84,7 +88,6 @@ class ColorControl extends StatelessWidget {
                           mode: GlassRenderMode.shader,
                           onChanged: (c) {
                             current = c;
-                            if (context.mounted) onChanged?.call(c);
                           },
                           onClose: () => Navigator.pop(sheet),
                           onEyedropper: () => Navigator.pop(sheet, true),
@@ -98,12 +101,18 @@ class ColorControl extends StatelessWidget {
           },
         ),
       );
+      // Keep the obscured gallery stationary during continuous colour edits.
+      if (context.mounted && current != published) {
+        published = current;
+        onChanged?.call(current);
+      }
       if (sample != true) return;
       await sheetRoute?.completed;
       if (!context.mounted) return;
       final picked = await pickColorFromApp(context);
       if (picked != null && context.mounted) {
         current = picked.withValues(alpha: supportsOpacity ? current.a : 1);
+        published = current;
         onChanged?.call(current);
       }
     }
@@ -178,8 +187,6 @@ class _WellPressState extends State<_WellPress>
   );
 }
 
-// The package picker uses this anchor internally, but does not expose its
-// controller. Attach it here so Android Back closes only the overlay.
 class PackagePicker<T extends Object> extends StatefulWidget {
   const PackagePicker({
     super.key,
@@ -197,32 +204,65 @@ class PackagePicker<T extends Object> extends StatefulWidget {
 }
 
 class _PackagePickerState<T extends Object> extends State<PackagePicker<T>> {
-  final controller = glass.GlassMenuController();
-  bool get isOpen => controller.isOpen;
-  LocalHistoryEntry? entry;
-  void open(VoidCallback showMenu) {
-    if (entry != null || isOpen) return;
-    final route = ModalRoute.of(context);
-    showMenu();
-    if (route == null || !isOpen) return;
-    entry = LocalHistoryEntry(
-      impliesAppBarDismissal: false,
-      onRemove: () {
-        entry = null;
-        if (mounted && isOpen) controller.close();
-      },
-    );
-    route.addLocalHistoryEntry(entry!);
-  }
+  bool active = false;
 
-  @override
-  void dispose() {
-    final previous = entry;
-    if (previous != null)
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        previous.remove();
-      });
-    super.dispose();
+  Future<void> open() async {
+    if (active) return;
+    final box = context.findRenderObject()! as RenderBox;
+    final nav = Navigator.of(context);
+    final origin = box.localToGlobal(
+      box.size.centerRight(Offset.zero),
+      ancestor: nav.overlay!.context.findRenderObject(),
+    );
+    final themes = InheritedTheme.capture(from: context, to: nav.context);
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    final items = widget.items;
+    final selected = widget.value;
+    final route = RawDialogRoute<T>(
+      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      barrierColor: Colors.transparent,
+      transitionDuration: reduce
+          ? Duration.zero
+          : const Duration(milliseconds: 330),
+      transitionBuilder: (_, animation, _, child) => child,
+      pageBuilder: (ctx, animation, _) => themes.wrap(
+        _RepeatMenu(
+          origin: origin,
+          count: items.length,
+          animation: animation,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(
+              vertical: MenuMetrics.verticalPadding,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final e in items.entries)
+                  GlassMenuRow(
+                    item: glass.GlassMenuItem(
+                      label: e.value,
+                      checked: e.key == selected,
+                      onSelected: () => Navigator.pop(ctx, e.key),
+                    ),
+                    choices: true,
+                    icons: false,
+                    onTap: () {
+                      if (ModalRoute.of(ctx)!.isCurrent)
+                        Navigator.pop(ctx, e.key);
+                    },
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    setState(() => active = true);
+    final result = await nav.push(route);
+    await route.completed;
+    if (!mounted) return;
+    setState(() => active = false);
+    if (result != null) widget.onChanged?.call(result);
   }
 
   @override
@@ -232,69 +272,198 @@ class _PackagePickerState<T extends Object> extends State<PackagePicker<T>> {
     final color = enabled
         ? scheme.primary
         : scheme.onSurface.withValues(alpha: .4);
-    return GlassMenuAnchor(
-      controller: controller,
-      mode: GlassRenderMode.shader,
-      placement: glass.GlassMenuPlacement.corner,
-      items: [
-        for (final e in widget.items.entries)
-          glass.GlassMenuItem(
-            label: e.value,
-            checked: e.key == widget.value,
-            onSelected: enabled ? () => widget.onChanged?.call(e.key) : null,
-          ),
-      ],
-      builder: (context, showMenu) {
-        // The opener remounts after selection or outside dismissal.
-        if (entry != null && !isOpen) {
-          final previous = entry;
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted && previous == entry) previous?.remove();
-          });
-        }
-        return Semantics(
-          button: true,
-          enabled: enabled,
-          label: widget.semanticLabel,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: enabled ? () => open(showMenu) : null,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                vertical: PickerMetrics.verticalPadding,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AnimatedSwitcher(
-                    duration: MediaQuery.disableAnimationsOf(context)
-                        ? Duration.zero
-                        : const Duration(milliseconds: 180),
-                    child: Text(
-                      widget.items[widget.value]!,
-                      key: ValueKey(widget.value),
-                      style: TextStyle(fontSize: 17, color: color),
-                    ),
+    return AnimatedOpacity(
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 85),
+      opacity: active ? 0 : 1,
+      child: Semantics(
+        button: true,
+        enabled: enabled,
+        label: widget.semanticLabel,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: enabled ? open : null,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              vertical: PickerMetrics.verticalPadding,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AnimatedSwitcher(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 180),
+                  child: Text(
+                    widget.items[widget.value]!,
+                    key: ValueKey(widget.value),
+                    style: TextStyle(fontSize: 17, color: color),
                   ),
-                  const SizedBox(width: PickerMetrics.chevronGap),
-                  Icon(
-                    CupertinoIcons.chevron_up_chevron_down,
-                    size: 13,
-                    color: color,
-                  ),
-                ],
-              ),
+                ),
+                const SizedBox(width: PickerMetrics.chevronGap),
+                Icon(
+                  CupertinoIcons.chevron_up_chevron_down,
+                  size: 13,
+                  color: color,
+                ),
+              ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+// Keep the rows at their final layout size. Only the lens changes geometry.
+class _RepeatMenu extends StatelessWidget {
+  const _RepeatMenu({
+    required this.origin,
+    required this.count,
+    required this.animation,
+    required this.child,
+  });
+  final Offset origin;
+  final int count;
+  final Animation<double> animation;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final padding = MediaQuery.paddingOf(context);
+    final scale = MediaQuery.textScalerOf(context).scale(17) / 17;
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        const margin = MenuMetrics.screenMargin;
+        final area = Rect.fromLTRB(
+          padding.left + margin,
+          padding.top + 8,
+          bounds.maxWidth - padding.right - margin,
+          bounds.maxHeight - padding.bottom - 8,
+        );
+        final w = math.min(MenuMetrics.width, area.width);
+        final h = math.min(
+          area.height,
+          MenuMetrics.verticalPadding * 2 +
+              count * MenuMetrics.rowHeight * math.max(1.0, scale),
+        );
+        final start = origin - const Offset(7, 0);
+        final x = (origin.dx - w).clamp(
+          area.left,
+          math.max(area.left, area.right - w),
+        );
+        final y =
+            (start.dy + h - 20 <= area.bottom
+                    ? start.dy - 20
+                    : start.dy + 20 - h)
+                .clamp(area.top, math.max(area.top, area.bottom - h));
+        final target = Offset(x + w / 2, y + h / 2);
+        return AnimatedBuilder(
+          animation: animation,
+          child: RepaintBoundary(child: child),
+          builder: (_, rows) {
+            final t = animation.value;
+            final width = lerpDouble(
+              38,
+              w,
+              const Interval(0, .93, curve: Curves.easeOutCubic).transform(t),
+            )!;
+            final height = lerpDouble(
+              38,
+              h,
+              const Interval(.08, 1, curve: Curves.easeInOutCubic).transform(t),
+            )!;
+            final center = Offset(
+              lerpDouble(
+                start.dx,
+                target.dx,
+                const Interval(0, .93, curve: Curves.easeOutCubic).transform(t),
+              )!,
+              lerpDouble(start.dy, target.dy, Curves.easeInOut.transform(t))!,
+            );
+            final r = lerpDouble(
+              math.min(width, height) / 2,
+              MenuMetrics.cornerRadius,
+              const Interval(.36, 1, curve: Curves.easeOut).transform(t),
+            )!;
+            final clarity = const Interval(
+              .28,
+              .86,
+              curve: Curves.easeInOut,
+            ).transform(t);
+            final blur = 3.2 * (1 - clarity);
+            return Stack(
+              children: [
+                Positioned.fromRect(
+                  rect: Rect.fromCenter(
+                    center: center,
+                    width: width,
+                    height: height,
+                  ),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(r),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x24000000),
+                          blurRadius: 16,
+                          offset: Offset(0, 6),
+                        ),
+                      ],
+                    ),
+                    child: ClipRRect(
+                      key: const ValueKey("repeat-lens"),
+                      borderRadius: BorderRadius.circular(r),
+                      child: BackdropFilter(
+                        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: dark
+                                ? const Color(0xd92c2c2e)
+                                : const Color(0xd9fafafa),
+                            border: Border.all(
+                              color: const Color(0x38ffffff),
+                              width: .7,
+                            ),
+                            borderRadius: BorderRadius.circular(r),
+                          ),
+                          child: OverflowBox(
+                            minWidth: w,
+                            maxWidth: w,
+                            minHeight: h,
+                            maxHeight: h,
+                            child: IgnorePointer(
+                              ignoring: t < .85,
+                              child: Opacity(
+                                opacity: clarity,
+                                child: ImageFiltered(
+                                  enabled: blur > .05,
+                                  imageFilter: ImageFilter.blur(
+                                    sigmaX: blur,
+                                    sigmaY: blur,
+                                  ),
+                                  child: rows,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
         );
       },
     );
   }
 }
 
-// Keep the package's slide, drag, dismissal and settled glass. On Android
-// use its frosted renderer during the slide, avoiding a full-screen
-// Impeller shader pass per frame. Keep the picker subtree mounted.
+// Keep a single frosted rendering path through opening, editing and dismissal.
 class _ColorRoute extends GlassSheetRoute<bool> {
   _ColorRoute({
     required this.themes,
@@ -319,15 +488,10 @@ class _ColorRoute extends GlassSheetRoute<bool> {
       Builder(
         builder: (context) {
           final theme = glass.LiquidGlassTheme.of(context);
-          final moving = theme.copyWith(androidShaderBudget: 0);
           return GlassLayerOptOut(
-            child: AnimatedBuilder(
-              animation: animation,
+            child: glass.LiquidGlassTheme(
+              data: theme.copyWith(androidShaderBudget: 0),
               child: page,
-              builder: (_, child) => glass.LiquidGlassTheme(
-                data: animation.isCompleted ? theme : moving,
-                child: child!,
-              ),
             ),
           );
         },

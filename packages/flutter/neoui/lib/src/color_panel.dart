@@ -250,6 +250,8 @@ class _GlassColorPickerPanelState extends State<GlassColorPickerPanel> {
   );
 
   void _set({HSVColor? hsv, double? alpha}) {
+    if ((hsv == null || hsv == _hsv) && (alpha == null || alpha == _alpha))
+      return;
     setState(() {
       if (hsv != null) _hsv = hsv;
       if (alpha != null) _alpha = alpha;
@@ -566,23 +568,36 @@ class _GlassColorPickerPanelState extends State<GlassColorPickerPanel> {
     );
   }
 
-  Widget _animatedChannel(Widget Function(Color) builder) =>
-      TweenAnimationBuilder<Color?>(
-        duration: _motion,
-        curve: Curves.easeOutCubic,
-        tween: ColorTween(end: _color),
-        builder: (_, shown, _) => builder(shown!),
-      );
+  // A tap interpolates to its target. Continuous drags already supply
+  // intermediate positions and should not restart a 190 ms tween per sample.
+  bool _dragging = false;
+  Widget _trackPointer(Widget child) => Listener(
+    onPointerMove: (_) => _dragging = true,
+    onPointerUp: (_) => _dragging = false,
+    onPointerCancel: (_) => _dragging = false,
+    child: RepaintBoundary(child: child),
+  );
 
-  Widget _spectrum() => TweenAnimationBuilder<Offset>(
-    duration: _motion,
-    curve: Curves.easeOutCubic,
-    tween: Tween(end: spectrumPositionOf(_hsv)),
-    builder: (_, pos, _) => SpectrumMap(
-      color: spectrumColorAt(pos.dx, pos.dy),
-      onChanged: (c) => _set(hsv: c),
-      semanticLabel: widget.spectrumLabel,
-      hueLabel: widget.hueLabel,
+  Widget _animatedChannel(Widget Function(Color) builder) => _trackPointer(
+    TweenAnimationBuilder<Color?>(
+      duration: _dragging ? Duration.zero : _motion,
+      curve: Curves.easeOutCubic,
+      tween: ColorTween(end: _color),
+      builder: (_, shown, _) => builder(shown!),
+    ),
+  );
+
+  Widget _spectrum() => _trackPointer(
+    TweenAnimationBuilder<Offset>(
+      duration: _dragging ? Duration.zero : _motion,
+      curve: Curves.easeOutCubic,
+      tween: Tween(end: spectrumPositionOf(_hsv)),
+      builder: (_, pos, _) => SpectrumMap(
+        color: spectrumColorAt(pos.dx, pos.dy),
+        onChanged: (c) => _set(hsv: c),
+        semanticLabel: widget.spectrumLabel,
+        hueLabel: widget.hueLabel,
+      ),
     ),
   );
 
