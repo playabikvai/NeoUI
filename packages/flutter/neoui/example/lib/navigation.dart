@@ -1,5 +1,3 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:adaptive_liquid_glass/adaptive_liquid_glass.dart'
     show GlassSegment;
 import 'package:neoui/src/segments.dart' show GlassSegmentedControl;
@@ -160,6 +158,25 @@ class _NavigationPageState extends State<NavigationPage> {
               selectedIndex: position,
               onChanged: (i) => setState(() => position = i),
             ),
+            // Liquidum sizes the bar as UIKit does, so Position can only
+            // move a bar narrower than the screen.
+            AnimatedSize(
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 220),
+              curve: Curves.easeInOutCubic,
+              alignment: Alignment.topCenter,
+              child: switch ((showAction, count)) {
+                (true, _) => const _Note(
+                  'With the action button the bar spans the width. '
+                  'Right moves the button to the left end.',
+                ),
+                (false, >= 4) => const _Note(
+                  'Four or more tabs fill the width.',
+                ),
+                _ => const SizedBox(width: double.infinity),
+              },
+            ),
           ],
         ),
       ),
@@ -285,6 +302,21 @@ class _NavigationPageState extends State<NavigationPage> {
             selectedIcon: Icon(alternate ? variants[i] : item.$3),
           ),
       ];
+      // Liquidum sizes the bar as UIKit does (up to three tabs hug them,
+      // more fill the width, a search tab spans it) and mirrors it in RTL.
+      // The bar is kept as one widget, never re-keyed or wrapped in a save
+      // layer, so its glass keeps reading the screen behind it.
+      final bar = NeoTabBar(
+        brightness: theme.brightness,
+        adaptive: false,
+        labelStyle: labelStyle,
+        reduceTransparency: !widget.glass,
+        selectedIndex: slot(selected),
+        onSelected: choose,
+        onReselected: choose,
+        search: circle,
+        items: leading ? entries.reversed.toList() : entries,
+      );
       return Positioned(
         left: margin.left,
         right: margin.right,
@@ -295,54 +327,11 @@ class _NavigationPageState extends State<NavigationPage> {
           child: AnimatedAlign(
             duration: duration,
             curve: Curves.easeOutCubic,
-            alignment: Alignment(position - 1.0, 0),
+            alignment: Alignment(showAction ? 0 : position - 1.0, 0),
             heightFactor: 1,
-            child: LayoutBuilder(
-              builder: (_, box) {
-                final width = box.maxWidth;
-                final available = width - (showAction ? 70 : 0);
-                final spare = (available - count * 48).clamp(0.0, 24.0);
-                final cap = (width - spare).clamp(
-                  1.0,
-                  count == 2 && showAction && position == 1 ? 270.0 : 440.0,
-                );
-                return AnimatedContainer(
-                  duration: duration,
-                  curve: Curves.easeOutCubic,
-                  constraints: BoxConstraints(
-                    maxWidth: count == 2 && showAction && position != 1
-                        ? width
-                        : cap,
-                  ),
-                  child: Directionality(
-                    textDirection: leading
-                        ? TextDirection.rtl
-                        : TextDirection.ltr,
-                    child: _BarUpdate(
-                      id: (
-                        count,
-                        leading,
-                        showAction,
-                        labels,
-                        alternate,
-                        action,
-                      ),
-                      child: NeoTabBar(
-                        key: ValueKey((count, leading)),
-                        brightness: theme.brightness,
-                        adaptive: false,
-                        labelStyle: labelStyle,
-                        reduceTransparency: !widget.glass,
-                        selectedIndex: slot(selected),
-                        onSelected: choose,
-                        onReselected: choose,
-                        search: circle,
-                        items: leading ? entries.reversed.toList() : entries,
-                      ),
-                    ),
-                  ),
-                );
-              },
+            child: Directionality(
+              textDirection: leading ? TextDirection.rtl : TextDirection.ltr,
+              child: bar,
             ),
           ),
         ),
@@ -435,7 +424,6 @@ class _NavigationPageState extends State<NavigationPage> {
                                   ),
                                 ],
                               ),
-                              studioBar(),
                             ],
                           ),
                         ),
@@ -474,6 +462,9 @@ class _NavigationPageState extends State<NavigationPage> {
                         ],
                       ),
                     ),
+                    // Painted after the panes, outside their fades: glass
+                    // must not sit in a save layer (Liquidum's rule).
+                    if (visited) studioBar(),
                   ],
                 ),
               ),
@@ -483,6 +474,25 @@ class _NavigationPageState extends State<NavigationPage> {
       ),
     );
   }
+}
+
+class _Note extends StatelessWidget {
+  const _Note(this.text);
+  final String text;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 8),
+    child: SizedBox(
+      width: double.infinity,
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 13,
+          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: .6),
+        ),
+      ),
+    ),
+  );
 }
 
 class _NavSegments extends StatelessWidget {
@@ -698,6 +708,14 @@ class _BarFade extends StatelessWidget {
   });
   final bool active, initial;
   final Widget child;
+
+  /// How far below its place the bar waits while hidden: past the bottom
+  /// edge, so it never shows half drawn.
+  static const double _travel = 140;
+
+  // Slides the bar in and out without Opacity or ImageFiltered: Liquidum's
+  // glass has to paint into the root layer to read what is behind it, and a
+  // save layer around it shows an empty, gray bar.
   @override
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
     duration: MediaQuery.disableAnimationsOf(context)
@@ -705,20 +723,15 @@ class _BarFade extends StatelessWidget {
         : Duration(milliseconds: initial ? 440 : 320),
     tween: Tween(begin: 0, end: active ? 1 : 0),
     builder: (_, t, bar) {
-      final v = Curves.easeInOut.transform((2 * t - 1).clamp(0.0, 1.0));
-      final sigma = 4 * (1 - v);
-      return IgnorePointer(
-        ignoring: !active || v == 0,
-        child: Opacity(
-          key: const ValueKey("bar-fade"),
-          opacity: v,
+      final v = Curves.easeOutCubic.transform(t);
+      return Offstage(
+        offstage: t == 0,
+        child: IgnorePointer(
+          ignoring: !active || t < 1,
           child: Transform.translate(
-            offset: Offset(0, 12 * (1 - v)),
-            child: ImageFiltered(
-              enabled: v > 0 && v < 1,
-              imageFilter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-              child: bar!,
-            ),
+            key: const ValueKey("bar-fade"),
+            offset: Offset(0, _travel * (1 - v)),
+            child: bar!,
           ),
         ),
       );
@@ -807,41 +820,4 @@ class _SurfaceSwapState extends State<_SurfaceSwap>
       ),
     );
   }
-}
-
-class _BarUpdate extends StatefulWidget {
-  const _BarUpdate({required this.id, required this.child});
-  final Object id;
-  final Widget child;
-  @override
-  State<_BarUpdate> createState() => _BarUpdateState();
-}
-
-class _BarUpdateState extends State<_BarUpdate>
-    with SingleTickerProviderStateMixin {
-  late final change = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 220),
-    value: 1,
-  );
-  @override
-  void didUpdateWidget(_BarUpdate old) {
-    super.didUpdateWidget(old);
-    if (old.id != widget.id && !MediaQuery.disableAnimationsOf(context))
-      change.forward(from: 0);
-  }
-
-  @override
-  void dispose() {
-    change.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => FadeTransition(
-    opacity: change
-        .drive(CurveTween(curve: Curves.easeOutCubic))
-        .drive(Tween(begin: .58, end: 1.0)),
-    child: widget.child,
-  );
 }

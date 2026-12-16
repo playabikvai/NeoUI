@@ -1263,7 +1263,9 @@ class _RenderGlassTabBar extends RenderBox
   set textDirection(TextDirection value) {
     if (value != _textDirection) {
       _textDirection = value;
-      markNeedsPaint();
+      // performLayout places the platter and the search circle by
+      // direction, so a bar that flips must lay out again, not only paint.
+      markNeedsLayout();
     }
   }
 

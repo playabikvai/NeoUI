@@ -27,10 +27,25 @@ void main() {
       await tester.pump(const Duration(milliseconds: 16));
     }
     expect(entry, findsOneWidget);
+    double travel(Finder f) =>
+        tester.widget<Transform>(f).transform.getTranslation().y;
     await tester.pump(const Duration(milliseconds: 300));
-    expect(tester.widget<Opacity>(entry).opacity, inExclusiveRange(0, 1));
+    expect(travel(entry), greaterThan(0));
     await tester.pumpAndSettle();
-    expect(tester.widget<Opacity>(entry).opacity, 1);
+    expect(travel(entry), 0);
+    // Liquidum's glass must not sit in a save layer (an Opacity at 1 adds
+    // none).
+    expect(
+      tester
+          .widgetList<Opacity>(
+            find.ancestor(
+              of: find.byType(NeoTabBar),
+              matching: find.byType(Opacity),
+            ),
+          )
+          .every((o) => o.opacity == 1),
+      isTrue,
+    );
     final bar = find.byType(NeoTabBar);
     expect(find.byType(NeoTabScaffold), findsOneWidget);
     expect(bar, findsOneWidget);
@@ -75,10 +90,13 @@ void main() {
     await tester.pump(const Duration(milliseconds: 120));
     expect(find.byType(NeoTabBar), findsNWidgets(2));
     for (int i = 0; i < 10; i++) {
-      final layers = tester.widgetList<Opacity>(
-        find.byKey(const ValueKey('bar-fade')),
+      expect(
+        find.ancestor(
+          of: find.byType(NeoTabBar),
+          matching: find.byType(ImageFiltered),
+        ),
+        findsNothing,
       );
-      expect(layers.where((w) => w.opacity > 0).length, lessThanOrEqualTo(1));
       await tester.pump(const Duration(milliseconds: 16));
     }
     await tester.pumpAndSettle();
@@ -158,6 +176,17 @@ void main() {
     }
     await tester.tap(find.byType(NeoSwitch).last);
     await tester.pumpAndSettle();
+    // Four or more tabs fill the width, as UIKit's bar does: Position has
+    // nothing to move.
+    final full = tester.getRect(bar);
+    await tester.tap(find.text('Left'));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(bar), full);
+    await tester.tap(find.text('Center'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('3').first);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(bar).width, lessThan(full.width));
     final center = tester.getCenter(bar).dx;
     await tester.tap(find.text('Left'));
     await tester.pumpAndSettle();
