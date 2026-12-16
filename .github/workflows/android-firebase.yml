@@ -5,6 +5,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+env:
+  # Side-by-side demo package and name until the signing key is in Secrets.
+  NEOUI_DEMO: 'true'
 jobs:
   android:
     runs-on: ubuntu-latest
@@ -28,8 +31,16 @@ jobs:
               config = json.loads(raw if raw.startswith("{") else base64.b64decode(raw))
           except Exception:
               raise SystemExit("Invalid Firebase JSON")
-          if not any(c.get("client_info", {}).get("android_client_info", {}).get("package_name") == "dev.neoui.app" for c in config.get("client", [])):
+          clients = config.get("client", [])
+          main = next((c for c in clients if c.get("client_info", {}).get("android_client_info", {}).get("package_name") == "dev.neoui.app"), None)
+          if main is None:
               raise SystemExit("Register dev.neoui.app in Firebase and update GOOGLE_SERVICES_JSON")
+          # The demo build (NEOUI_DEMO) uses dev.neoui.app.demo; reuse the main
+          # client for it until it is registered in Firebase.
+          if os.environ.get("NEOUI_DEMO") == "true" and not any(c.get("client_info", {}).get("android_client_info", {}).get("package_name") == "dev.neoui.app.demo" for c in clients):
+              demo = json.loads(json.dumps(main))
+              demo["client_info"]["android_client_info"]["package_name"] = "dev.neoui.app.demo"
+              clients.append(demo)
           pathlib.Path("android/app/google-services.json").write_text(json.dumps(config))
           PY
       - uses: actions/setup-java@v4
@@ -53,11 +64,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(sed -n 's/^version: \([^+]*\).*/\1/p' pubspec.yaml)
-          apk="NeoUI-v${version}-arm64.apk"
+          suffix=""; label=""
+          if [ "$NEOUI_DEMO" = true ]; then suffix="-demo"; label=" (Demo)"; fi
+          apk="NeoUI-v${version}${suffix}-arm64.apk"
           cp build/app/outputs/flutter-apk/app-release.apk "$apk"
           gh release create "v${version}" "$apk" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --prerelease \
-            --title "NeoUI v${version} (Android arm64)" \
+            --title "NeoUI v${version}${label} (Android arm64)" \
             --notes "Android arm64 preview built from ${GITHUB_REF_NAME} at ${GITHUB_SHA::7}."

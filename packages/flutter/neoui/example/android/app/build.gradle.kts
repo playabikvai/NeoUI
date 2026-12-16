@@ -6,6 +6,11 @@ plugins {
 
 if (file("google-services.json").exists()) { apply(plugin = "com.google.gms.google-services") }
 
+// Until the permanent signing key is in Secrets, CI builds a side-by-side
+// demo (NEOUI_DEMO=true): its own package and launcher name, so it installs
+// next to builds signed with another key.
+val demo = System.getenv("NEOUI_DEMO") == "true"
+
 android {
     namespace = "dev.neoui.app"
     compileSdk = flutter.compileSdkVersion
@@ -18,7 +23,8 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "dev.neoui.app"
+        applicationId = if (demo) "dev.neoui.app.demo" else "dev.neoui.app"
+        manifestPlaceholders["appLabel"] = if (demo) "NeoUI (Demo)" else "NeoUI"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
