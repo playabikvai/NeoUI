@@ -4,7 +4,7 @@ on:
     branches: [build/android-firebase]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   android:
     runs-on: ubuntu-latest
@@ -47,3 +47,17 @@ jobs:
           name: NeoUI-arm64
           path: packages/flutter/neoui/example/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
+      - name: Publish GitHub release
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^version: \([^+]*\).*/\1/p' pubspec.yaml)
+          apk="NeoUI-v${version}-arm64.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "$apk"
+          gh release create "v${version}" "$apk" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --prerelease \
+            --title "NeoUI v${version} (Android arm64)" \
+            --notes "Android arm64 preview built from ${GITHUB_REF_NAME} at ${GITHUB_SHA::7}."
