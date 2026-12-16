@@ -7,6 +7,56 @@ import 'package:neoui_gallery/main.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  testWidgets('a new tab count never crossfades a tab from another icon', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    const icons = [
+      (Icons.camera_alt_outlined, Icons.camera_alt),
+      (Icons.videocam_outlined, Icons.videocam),
+      (Icons.mic_none, Icons.mic),
+      (Icons.star_border, Icons.star),
+    ];
+    Widget bar(int count) => MaterialApp(
+      home: Scaffold(
+        body: Align(
+          alignment: Alignment.bottomCenter,
+          child: liquid.GlassTabBar(
+            selectedIndex: 0,
+            onSelected: (_) {},
+            items: [
+              for (final (normal, filled) in icons.take(count))
+                liquid.GlassTabItem(
+                  icon: Icon(normal),
+                  selectedIcon: Icon(filled),
+                  label: 'Tab',
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(bar(3));
+    await tester.pumpAndSettle();
+    final int filledVideo = find.byIcon(Icons.videocam).evaluate().length;
+    await tester.pumpWidget(bar(4));
+    for (var f = 0; f < 20; f++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(find.byIcon(Icons.videocam).evaluate().length, filledVideo);
+    }
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(bar(3));
+    for (var f = 0; f < 20; f++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(
+        find.byIcon(Icons.videocam).evaluate().length,
+        lessThanOrEqualTo(filledVideo),
+      );
+    }
+  });
+
   testWidgets('Navigation resets pages and separates the bar studio', (
     tester,
   ) async {

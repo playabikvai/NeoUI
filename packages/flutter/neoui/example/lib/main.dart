@@ -86,6 +86,16 @@ class _GalleryState extends State<Gallery> with SingleTickerProviderStateMixin {
     theme: light,
     darkTheme: dark,
     themeMode: mode,
+    // The Navigation page is drawn once, hidden under the home page, as
+    // the app starts, so that its first opening does not stall on building
+    // it and preparing its glass for the GPU.
+    builder: (context, child) => _WarmUp(
+      warm: NeoTheme(
+        glassEnabled: glass,
+        child: NeoButtonSurface(child: NavigationPage(glass: glass)),
+      ),
+      child: child!,
+    ),
     home: NeoTheme(
       glassEnabled: glass,
       child: Scaffold(
@@ -395,5 +405,63 @@ class _ExitFrameState extends State<_ExitFrame> {
     controller: controller,
     mode: SnapshotMode.permissive,
     child: RepaintBoundary(child: widget.child),
+  );
+}
+
+// Draws [warm] under [child] for a few frames after the first, then drops
+// it: the first real opening of that page then finds its code, fonts and
+// GPU pipelines ready.
+class _WarmUp extends StatefulWidget {
+  const _WarmUp({required this.warm, required this.child});
+  final Widget warm;
+  final Widget child;
+  @override
+  State<_WarmUp> createState() => _WarmUpState();
+}
+
+class _WarmUpState extends State<_WarmUp> {
+  bool warming = false, done = false;
+  int frames = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => warming = true);
+      WidgetsBinding.instance.addPostFrameCallback(painted);
+    });
+  }
+
+  // Kept for a few painted frames: the bars and their glass come in over
+  // the page's first frames.
+  void painted(Duration _) {
+    if (!mounted) return;
+    if (++frames < 6) {
+      WidgetsBinding.instance.addPostFrameCallback(painted);
+      WidgetsBinding.instance.scheduleFrame();
+    } else {
+      setState(() {
+        warming = false;
+        done = true;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      if (warming && !done)
+        IgnorePointer(
+          child: ExcludeSemantics(
+            child: ExcludeFocus(
+              child: HeroControllerScope.none(
+                child: RepaintBoundary(child: widget.warm),
+              ),
+            ),
+          ),
+        ),
+      KeyedSubtree(key: const ValueKey('app'), child: widget.child),
+    ],
   );
 }

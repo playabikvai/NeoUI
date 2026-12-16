@@ -599,6 +599,8 @@ class _GlassTabBarState extends State<GlassTabBar>
       for (var slot = 0; slot < shownItems.length; slot++)
         shownItems[_rtl ? shownItems.length - 1 - slot : slot],
     ];
+    // The tab in a slot, for keying its children (NeoUI).
+    int tabOf(int slot) => _rtl ? items.length - 1 - slot : slot;
     _contentDark = _appearance.isDark;
     final bool contrast = MediaQuery.highContrastOf(context);
     final Color normal = _contentDark
@@ -620,11 +622,8 @@ class _GlassTabBarState extends State<GlassTabBar>
       contrast: contrast,
     );
     // Crossfades into a new icon or color (NeoUI).
-    Widget icon(Widget icon, Color color) => TabIconSwap(
-      color: color,
-      still: !_animates,
-      child: icon,
-    );
+    Widget icon(Widget icon, Color color) =>
+        TabIconSwap(color: color, still: !_animates, child: icon);
     final GlassTabItem? search = _shownSearch;
     // The tab the minimized bar shows: the selected one, or the one last
     // selected while the search tab is.
@@ -703,8 +702,13 @@ class _GlassTabBarState extends State<GlassTabBar>
         children: <Widget>[
           // Screen readers find the tabs while the bar shows them, and the
           // minimized bar's circle while it is collapsed into it.
+          // NeoUI: every child is keyed by its layer and tab, so that a
+          // change in the number of tabs (which shifts the children's
+          // positions) never hands one tab's icon state to another and
+          // crossfades it from a wrong icon.
           for (var slot = 0; slot < items.length; slot++)
             ExcludeSemantics(
+              key: ValueKey<(int, int)>((0, tabOf(slot))),
               excluding: collapsed,
               child: Semantics(
                 button: true,
@@ -721,11 +725,16 @@ class _GlassTabBarState extends State<GlassTabBar>
               ),
             ),
           for (final TabLayer l in TabLayer.values.skip(1))
-            for (final GlassTabItem item in items) layer(item, l),
+            for (var slot = 0; slot < items.length; slot++)
+              KeyedSubtree(
+                key: ValueKey<(int, int)>((l.index, tabOf(slot))),
+                child: layer(items[slot], l),
+              ),
           // The icons are centered in boxes as big as their glass, so that
           // a screen reader's frame is the circle a finger taps.
           if (search != null)
             ExcludeSemantics(
+              key: const ValueKey<String>('search'),
               // Opened into its field, it is the field's magnifying glass.
               excluding: _searchOpen,
               child: Semantics(
@@ -743,6 +752,7 @@ class _GlassTabBarState extends State<GlassTabBar>
               ),
             ),
           ExcludeSemantics(
+            key: const ValueKey<String>('minimized'),
             excluding: !collapsed,
             child: Semantics(
               button: true,
@@ -758,6 +768,7 @@ class _GlassTabBarState extends State<GlassTabBar>
           ),
           if (widget.accessory case final Widget accessory)
             DefaultTextStyle.merge(
+              key: const ValueKey<String>('accessory'),
               style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
@@ -778,6 +789,7 @@ class _GlassTabBarState extends State<GlassTabBar>
           if (search != null && widget.searchController != null) ...<Widget>[
             // Only while open, for screen readers and focus.
             ExcludeSemantics(
+              key: const ValueKey<String>('field'),
               excluding: !_searchOpen,
               child: ExcludeFocus(
                 excluding: !_searchOpen,
@@ -793,6 +805,7 @@ class _GlassTabBarState extends State<GlassTabBar>
               ),
             ),
             ExcludeSemantics(
+              key: const ValueKey<String>('close'),
               excluding: !_searchOpen,
               child: Semantics(
                 button: true,
@@ -965,38 +978,38 @@ class _TabBarLayout extends MultiChildRenderObjectWidget {
   @override
   _RenderGlassTabBar createRenderObject(BuildContext context) {
     return _RenderGlassTabBar(
-      physics: physics,
-      appearance: appearance,
-      frame: frame,
-      onPointer: onPointer,
-      debugView: debugView,
-      shareBackdrop: shareBackdrop,
-      inspector: inspector,
-      optics: optics,
-      lift: lift,
-      devicePixelRatio: devicePixelRatio,
-      contentDark: contentDark,
-      hasOriginal: hasOriginal,
-      labelWidth: labelWidth,
-      tints: tints,
-      glass: glass,
-      indicator: indicator,
-      lens: lens,
-      textDirection: textDirection,
-      padding: padding,
-      tabCount: tabCount,
-      hasSearch: hasSearch,
-      hasAccessory: hasAccessory,
-      minimize: minimize,
-      searchSelected: searchSelected,
-      onSearch: onSearch,
-      onExpand: onExpand,
-      onSearchClose: onSearchClose,
-      onSearchExit: onSearchExit,
-      onSearchPress: onSearchPress,
-      hasField: hasField,
-      contrast: contrast,
-    )
+        physics: physics,
+        appearance: appearance,
+        frame: frame,
+        onPointer: onPointer,
+        debugView: debugView,
+        shareBackdrop: shareBackdrop,
+        inspector: inspector,
+        optics: optics,
+        lift: lift,
+        devicePixelRatio: devicePixelRatio,
+        contentDark: contentDark,
+        hasOriginal: hasOriginal,
+        labelWidth: labelWidth,
+        tints: tints,
+        glass: glass,
+        indicator: indicator,
+        lens: lens,
+        textDirection: textDirection,
+        padding: padding,
+        tabCount: tabCount,
+        hasSearch: hasSearch,
+        hasAccessory: hasAccessory,
+        minimize: minimize,
+        searchSelected: searchSelected,
+        onSearch: onSearch,
+        onExpand: onExpand,
+        onSearchClose: onSearchClose,
+        onSearchExit: onSearchExit,
+        onSearchPress: onSearchPress,
+        hasField: hasField,
+        contrast: contrast,
+      )
       ..targetCount = targetCount
       ..searchTarget = searchTarget
       ..morphDuration = morphDuration;
