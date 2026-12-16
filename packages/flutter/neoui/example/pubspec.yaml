@@ -1,5 +1,5 @@
 name: neoui_gallery
-version: 0.1.0-dev.30+30
+version: 0.1.0-dev.31+31
 publish_to: none
 environment:
   sdk: ^3.13.0

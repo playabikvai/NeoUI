@@ -257,7 +257,7 @@ class GlassTabBar extends StatefulWidget {
 }
 
 class _GlassTabBarState extends State<GlassTabBar>
-    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   late final GlassTabBarPhysics _physics = GlassTabBarPhysics(
     count: widget.items.length,
     selectedIndex: _slot(widget.selectedIndex),
@@ -269,6 +269,26 @@ class _GlassTabBarState extends State<GlassTabBar>
   // no slot: it is a circle of its own.)
   bool _rtl = false;
   int _slot(int index) => _rtl ? widget.items.length - 1 - index : index;
+
+  // NeoUI: tabs taken away, and a search tab taken away, stay drawn while
+  // the bar animates to its new layout (they slide out, the circle
+  // shrinks away), then go.
+  static const Duration _morphDuration = Duration(milliseconds: 340);
+  List<GlassTabItem>? _leaving;
+  GlassTabItem? _leavingSearch;
+  late final AnimationController _leave =
+      AnimationController(vsync: this, duration: _morphDuration)
+        ..addStatusListener((AnimationStatus status) {
+          if (status == AnimationStatus.completed && mounted) {
+            setState(() {
+              _leaving = null;
+              _leavingSearch = null;
+            });
+          }
+        });
+  List<GlassTabItem> get _shownItems => _leaving ?? widget.items;
+  GlassTabItem? get _shownSearch => widget.search ?? _leavingSearch;
+  bool get _animates => !MediaQuery.disableAnimationsOf(context);
 
   bool get _searchSelected =>
       widget.search != null && widget.selectedIndex >= widget.items.length;
@@ -402,7 +422,12 @@ class _GlassTabBarState extends State<GlassTabBar>
         }
         _pointer = null;
         final int index = _slot(_physics.pointerUp(time: _timeOf(event)));
-        if (index == widget.selectedIndex) {
+        if (index < 0 || index >= widget.items.length) {
+          // A tab on its way out.
+          if (!_searchSelected) {
+            _physics.select(_slot(widget.selectedIndex));
+          }
+        } else if (index == widget.selectedIndex) {
           widget.onReselected?.call(index);
         } else {
           widget.onSelected(index);
@@ -500,6 +525,17 @@ class _GlassTabBarState extends State<GlassTabBar>
   @override
   void didUpdateWidget(GlassTabBar oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final List<GlassTabItem> before = _leaving ?? oldWidget.items;
+    final GlassTabItem? searchBefore = oldWidget.search ?? _leavingSearch;
+    final bool fewer = widget.items.length < before.length;
+    final bool searchGone = widget.search == null && searchBefore != null;
+    _leaving = fewer && _animates ? before : null;
+    _leavingSearch = searchGone && _animates ? searchBefore : null;
+    if (_leaving != null || _leavingSearch != null) {
+      _leave.forward(from: 0);
+    } else {
+      _leave.stop();
+    }
     _configureAppearance();
     if (!_searchSelected) {
       final int selected = _slot(widget.selectedIndex);
@@ -527,6 +563,7 @@ class _GlassTabBarState extends State<GlassTabBar>
     _ownFocus?.dispose();
     WidgetsBinding.instance.removeObserver(this);
     _sampler.dispose();
+    _leave.dispose();
     _ticker.dispose();
     _frame.dispose();
     super.dispose();
@@ -557,9 +594,10 @@ class _GlassTabBarState extends State<GlassTabBar>
   @override
   Widget build(BuildContext context) {
     // The tabs in slot order.
+    final List<GlassTabItem> shownItems = _shownItems;
     final List<GlassTabItem> items = <GlassTabItem>[
-      for (var slot = 0; slot < widget.items.length; slot++)
-        widget.items[_slot(slot)],
+      for (var slot = 0; slot < shownItems.length; slot++)
+        shownItems[_rtl ? shownItems.length - 1 - slot : slot],
     ];
     _contentDark = _appearance.isDark;
     final bool contrast = MediaQuery.highContrastOf(context);
@@ -581,11 +619,13 @@ class _GlassTabBarState extends State<GlassTabBar>
       dark: _contentDark,
       contrast: contrast,
     );
-    Widget icon(Widget icon, Color color) => IconTheme.merge(
-      data: IconThemeData(color: color, size: 26),
+    // Crossfades into a new icon or color (NeoUI).
+    Widget icon(Widget icon, Color color) => TabIconSwap(
+      color: color,
+      still: !_animates,
       child: icon,
     );
-    final GlassTabItem? search = widget.search;
+    final GlassTabItem? search = _shownSearch;
     // The tab the minimized bar shows: the selected one, or the one last
     // selected while the search tab is.
     final GlassTabItem shown =
@@ -639,10 +679,17 @@ class _GlassTabBarState extends State<GlassTabBar>
                 .resolve(Directionality.maybeOf(context) ?? TextDirection.ltr),
         tabCount: items.length,
         hasSearch: search != null,
+        searchTarget: widget.search != null,
+        targetCount: widget.items.length,
+        morphDuration: _animates ? _morphDuration : Duration.zero,
         hasAccessory: widget.accessory != null,
         minimize: _minimize,
         searchSelected: _searchSelected,
-        onSearch: () => widget.onSelected(widget.items.length),
+        onSearch: () {
+          if (widget.search != null) {
+            widget.onSelected(widget.items.length);
+          }
+        },
         onExpand: widget.onExpand,
         onSearchClose: _closeSearch,
         onSearchExit: _exitSearch,
@@ -664,7 +711,12 @@ class _GlassTabBarState extends State<GlassTabBar>
                 selected: _slot(slot) == widget.selectedIndex,
                 label: items[slot].label,
                 value: items[slot].badge,
-                onTap: () => widget.onSelected(_slot(slot)),
+                onTap: () {
+                  final int index = _slot(slot);
+                  if (index >= 0 && index < widget.items.length) {
+                    widget.onSelected(index);
+                  }
+                },
                 child: layer(items[slot], TabLayer.values[0]),
               ),
             ),
@@ -867,8 +919,15 @@ class _TabBarLayout extends MultiChildRenderObjectWidget {
     required this.onSearchPress,
     required this.hasField,
     required this.contrast,
+    required this.targetCount,
+    required this.searchTarget,
+    required this.morphDuration,
     required super.children,
   });
+
+  final int targetCount;
+  final bool searchTarget;
+  final Duration morphDuration;
 
   final VoidCallback onSearchClose;
   final VoidCallback onSearchExit;
@@ -937,7 +996,10 @@ class _TabBarLayout extends MultiChildRenderObjectWidget {
       onSearchPress: onSearchPress,
       hasField: hasField,
       contrast: contrast,
-    );
+    )
+      ..targetCount = targetCount
+      ..searchTarget = searchTarget
+      ..morphDuration = morphDuration;
   }
 
   @override
@@ -972,7 +1034,10 @@ class _TabBarLayout extends MultiChildRenderObjectWidget {
       ..onSearchExit = onSearchExit
       ..onSearchPress = onSearchPress
       ..hasField = hasField
-      ..contrast = contrast;
+      ..contrast = contrast
+      ..targetCount = targetCount
+      ..searchTarget = searchTarget
+      ..morphDuration = morphDuration;
   }
 }
 
@@ -1066,6 +1131,30 @@ class _RenderGlassTabBar extends RenderBox
       markNeedsLayout();
     }
   }
+
+  // NeoUI: the bar animates from one layout to the next. [tabCount] tabs
+  // are drawn (more than [targetCount] while removed tabs slide out), the
+  // layout is [targetCount]'s, and the search circle shrinks away while
+  // [hasSearch] outlasts [searchTarget].
+  int _targetCount = -1;
+  int get targetCount => _targetCount < 0 ? _count : _targetCount;
+  set targetCount(int value) {
+    if (value != _targetCount) {
+      _targetCount = value;
+      markNeedsLayout();
+    }
+  }
+
+  bool? _searchTarget;
+  bool get searchTarget => _searchTarget ?? _hasSearch;
+  set searchTarget(bool value) {
+    if (value != _searchTarget) {
+      _searchTarget = value;
+      markNeedsLayout();
+    }
+  }
+
+  Duration morphDuration = const Duration(milliseconds: 340);
 
   bool get hasSearch => _hasSearch;
   bool _hasSearch;
@@ -1360,6 +1449,7 @@ class _RenderGlassTabBar extends RenderBox
 
   void _clearGlassLayers() {
     _clearFrost();
+    _fallbackClip.layer = null;
     _barClip.layer = null;
     _barPass.layer = null;
     _lensClip.layer = null;
@@ -1531,45 +1621,135 @@ class _RenderGlassTabBar extends RenderBox
     );
   }
 
-  @override
-  void performLayout() {
-    _contentDirty = true;
-    final int count = _tabCount;
+  // The layout the bar animates from, the one it animates to, and when it
+  // left the first (NeoUI).
+  _BarGeometry? _morphFrom, _morphTo, _shown;
+  Duration? _morphStart;
+  bool _morphFrameScheduled = false;
+
+  /// How much of the search circle shows (0 to 1) as it comes and goes.
+  double get _circlePresence => _shown?.circle ?? (_hasSearch ? 1 : 0);
+
+  _BarGeometry _targetGeometry() {
+    final int count = targetCount;
+    final bool search = searchTarget;
     final double row = _barRowHeight;
     final double top = _barRowTop;
     final double? natural = GlassTabBarPhysics.naturalWidth(
       count,
       _labelWidth,
       horizontal: _padding.horizontal,
-      search: _hasSearch,
+      search: search,
     );
     final double full = constraints.hasBoundedWidth
         ? constraints.maxWidth
         : 398;
     // A bar with a search tab or an accessory spans its width; one of up
     // to three tabs alone hugs them.
-    final bool spans = natural == null || _hasSearch || _hasAccessory;
-    size = constraints.constrain(Size(spans ? full : natural, top + row));
-    final double platterWidth = _hasSearch
-        ? math.min(
-            natural ?? size.width,
-            math.max(size.width - row - _minimizedGap, 0.0),
-          )
-        : math.min(natural ?? size.width, size.width);
+    final bool spans = natural == null || search || _hasAccessory;
+    final double width = constraints
+        .constrain(Size(spans ? full : natural, top + row))
+        .width;
+    final double platterWidth = search
+        ? math.min(natural ?? width, math.max(width - row - _minimizedGap, 0.0))
+        : math.min(natural ?? width, width);
     final bool rtl = _textDirection == TextDirection.rtl;
-    final double x = _hasSearch
-        ? (rtl ? size.width - platterWidth : 0)
-        : (size.width - platterWidth) / 2;
-    _platterOrigin = Offset(x, top);
-    _searchCircle = Rect.fromLTWH(rtl ? 0 : size.width - row, top, row, row);
+    final double x = search
+        ? (rtl ? width - platterWidth : 0)
+        : (width - platterWidth) / 2;
+    final a = GlassTabBarPhysics.arrangementFor(
+      platterWidth,
+      count,
+      padding: _padding,
+      search: search,
+    );
+    return _BarGeometry(
+      width: width,
+      platterX: x,
+      platterWidth: platterWidth,
+      circleX: rtl ? 0 : width - row,
+      circle: search ? 1 : 0,
+      first: a.first,
+      spacing: a.spacing,
+      pill: a.pill,
+    );
+  }
+
+  _BarGeometry _morph() {
+    final _BarGeometry target = _targetGeometry();
+    Duration now;
+    try {
+      now = SchedulerBinding.instance.currentFrameTimeStamp;
+    } catch (_) {
+      now = Duration.zero;
+    }
+    final _BarGeometry? shown = _shown;
+    if (shown == null || morphDuration == Duration.zero) {
+      _morphFrom = _morphTo = null;
+      return target;
+    }
+    final _BarGeometry? aim = _morphTo;
+    if (aim == null ? !shown.near(target) : !aim.near(target)) {
+      _morphFrom = shown;
+      _morphStart = now;
+    }
+    if (_morphFrom != null) {
+      _morphTo = target;
+    }
+    final _BarGeometry? from = _morphFrom, to = _morphTo;
+    if (from == null || to == null) {
+      return target;
+    }
+    final double t =
+        ((now - _morphStart!).inMicroseconds / morphDuration.inMicroseconds)
+            .clamp(0.0, 1.0);
+    if (t >= 1) {
+      _morphFrom = _morphTo = null;
+      return target;
+    }
+    if (!_morphFrameScheduled) {
+      _morphFrameScheduled = true;
+      SchedulerBinding.instance.scheduleFrameCallback((_) {
+        _morphFrameScheduled = false;
+        if (attached) {
+          markNeedsLayout();
+        }
+      });
+    }
+    final double e = Curves.easeInOutCubic.transform(t);
+    final _BarGeometry g = _BarGeometry.lerp(from, to, e);
+    // A circle crossing to the other end shrinks on its way, rather than
+    // passing over the platter.
+    if ((from.circleX - to.circleX).abs() > 1) {
+      return g.withCircle(g.circle * (1 - math.sin(math.pi * e)));
+    }
+    return g;
+  }
+
+  @override
+  void performLayout() {
+    _contentDirty = true;
+    final int count = _tabCount;
+    final double row = _barRowHeight;
+    final double top = _barRowTop;
+    final _BarGeometry g = _shown = _morph();
+    size = constraints.constrain(Size(g.width, top + row));
+    _platterOrigin = Offset(g.platterX, top);
+    final double d = row * g.circle;
+    _searchCircle = Rect.fromCenter(
+      center: Offset(g.circleX + row / 2, top + row / 2),
+      width: d,
+      height: d,
+    );
     if (count == 0) {
       return;
     }
+    _physics.arrangement = (first: g.first, spacing: g.spacing, pill: g.pill);
     _physics.layout(
-      Size(platterWidth, row),
+      Size(g.platterWidth, row),
       count,
       padding: _padding,
-      search: _hasSearch,
+      search: searchTarget,
     );
     final double width = _physics.pillWidth;
     final tight = BoxConstraints.tight(Size(width, _rowHeight));
@@ -1604,7 +1784,11 @@ class _RenderGlassTabBar extends RenderBox
     );
     final shapes = _shapes();
     _searchIcon?.layout(
-      BoxConstraints.tight(shapes.searchCircle.size),
+      BoxConstraints.tight(
+        _circlePresence < 1
+            ? Size.square(_barRowHeight)
+            : shapes.searchCircle.size,
+      ),
       parentUsesSize: true,
     );
     _searchField?.layout(BoxConstraints.tight(_fieldFocused.size));
@@ -1815,13 +1999,46 @@ class _RenderGlassTabBar extends RenderBox
                 ? const Color(0xFF363638)
                 : const Color(0xFFF7F7FA),
         );
-        context.paintChild(icon, circle.center - icon.size.center(Offset.zero));
+        final double presence = _circlePresence;
+        if (presence >= 1) {
+          context.paintChild(
+            icon,
+            circle.center - icon.size.center(Offset.zero),
+          );
+        } else if (presence > 0.01) {
+          final Offset c = circle.center;
+          context.pushTransform(
+            needsCompositing,
+            Offset.zero,
+            Matrix4.identity()
+              ..translateByDouble(c.dx, c.dy, 0, 1)
+              ..scaleByDouble(presence, presence, 1, 1)
+              ..translateByDouble(-c.dx, -c.dy, 0, 1),
+            (context, offset) => context.paintChild(
+              icon,
+              offset + c - icon.size.center(Offset.zero),
+            ),
+          );
+        }
       }
-      context.pushTransform(
+      // Clipped to the platter, as the shader clips them: tabs coming and
+      // going slide in and out under its edge (NeoUI).
+      final Rect platter = _shapes().platter.shift(offset);
+      _fallbackClip.layer = context.pushClipRRect(
         needsCompositing,
-        offset + _platterOrigin,
-        _physics.platterTransform,
-        _paintTabs,
+        Offset.zero,
+        platter,
+        RRect.fromRectAndRadius(
+          platter,
+          Radius.circular(platter.shortestSide / 2),
+        ),
+        (PaintingContext context, Offset _) => context.pushTransform(
+          needsCompositing,
+          offset + _platterOrigin,
+          _physics.platterTransform,
+          _paintTabs,
+        ),
+        oldLayer: _fallbackClip.layer,
       );
       return;
     }
@@ -2307,8 +2524,8 @@ class _RenderGlassTabBar extends RenderBox
               shapes.search.center.dy,
             )
           : shapes.search.center,
-      _hasField ? 1 + (_fieldIconScale - 1) * open : 1,
-      1,
+      (_hasField ? 1 + (_fieldIconScale - 1) * open : 1) * _circlePresence,
+      _circlePresence,
       0,
       null,
       _searchIconLayers,
@@ -2430,6 +2647,8 @@ class _RenderGlassTabBar extends RenderBox
 
   final _MorphLayers _minimizedLayers = _MorphLayers();
   final _MorphLayers _searchIconLayers = _MorphLayers();
+  final LayerHandle<ClipRRectLayer> _fallbackClip =
+      LayerHandle<ClipRRectLayer>();
   final _MorphLayers _fieldLayers = _MorphLayers();
   final _MorphLayers _closeLayers = _MorphLayers();
 
@@ -2891,5 +3110,72 @@ class _MorphLayers {
     clip.layer = null;
     opacity.layer = null;
     blur.layer = null;
+  }
+}
+
+/// Where a [GlassTabBar]'s parts sit: its width, the platter's left edge
+/// and width, the search circle's left edge and how much of it shows, and
+/// how the tabs rest in the platter. Lerped while the bar animates from one
+/// layout to another (NeoUI).
+@immutable
+class _BarGeometry {
+  const _BarGeometry({
+    required this.width,
+    required this.platterX,
+    required this.platterWidth,
+    required this.circleX,
+    required this.circle,
+    required this.first,
+    required this.spacing,
+    required this.pill,
+  });
+
+  final double width, platterX, platterWidth, circleX, circle;
+  final double first, spacing, pill;
+
+  List<double> get _values => <double>[
+    width,
+    platterX,
+    platterWidth,
+    circleX,
+    circle * 100,
+    first,
+    spacing,
+    pill,
+  ];
+
+  bool near(_BarGeometry other) {
+    final List<double> a = _values, b = other._values;
+    for (var i = 0; i < a.length; i++) {
+      if ((a[i] - b[i]).abs() > 0.01) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  _BarGeometry withCircle(double value) => _BarGeometry(
+    width: width,
+    platterX: platterX,
+    platterWidth: platterWidth,
+    circleX: circleX,
+    circle: value,
+    first: first,
+    spacing: spacing,
+    pill: pill,
+  );
+
+  static _BarGeometry lerp(_BarGeometry a, _BarGeometry b, double t) {
+    double l(double x, double y) => x + (y - x) * t;
+    return _BarGeometry(
+      width: l(a.width, b.width),
+      platterX: l(a.platterX, b.platterX),
+      platterWidth: l(a.platterWidth, b.platterWidth),
+      circleX: l(a.circleX, b.circleX),
+      circle: l(a.circle, b.circle),
+      first: l(a.first, b.first),
+      spacing: l(a.spacing, b.spacing),
+      pill: l(a.pill, b.pill),
+    );
   }
 }

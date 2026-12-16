@@ -74,6 +74,7 @@ class GlassTabBarPhysics {
   /// tabs on, overlapping them by 20pt in all for three and 22pt for four
   /// (113.3pt and 85.5pt in 328pt).
   double get pillWidth =>
+      _arrangement?.pill ??
       ((_size.width - _padding.horizontal + _overlap(_count, search: _search)) /
               _count)
           .clamp(0, _size.width);
@@ -108,12 +109,50 @@ class GlassTabBarPhysics {
     return count * tab - _overlap(count, search: search) + horizontal;
   }
 
+  /// Where the tabs of a bar [width] wide with [count] tabs rest: the first
+  /// tab's center, the step between centers, and the pill's width, as
+  /// [pillWidth] and [tabCenter] lay them out. (NeoUI: for animating the bar
+  /// from one layout to another.)
+  static ({double first, double spacing, double pill}) arrangementFor(
+    double width,
+    int count, {
+    EdgeInsets padding = const EdgeInsets.all(inset),
+    bool search = false,
+  }) {
+    if (count <= 0) {
+      return (first: width / 2, spacing: 0, pill: 0);
+    }
+    final double pill =
+        ((width - padding.horizontal + _overlap(count, search: search)) /
+                count)
+            .clamp(0.0, math.max(width, 0.0));
+    final double first = padding.left + pill / 2;
+    final double last = width - padding.right - pill / 2;
+    if (count == 1) {
+      return (first: (first + last) / 2, spacing: pill, pill: pill);
+    }
+    return (first: first, spacing: (last - first) / (count - 1), pill: pill);
+  }
+
+  /// A layout of the tabs that [pillWidth] and [tabCenter] follow instead of
+  /// their own, while the bar animates between two layouts; null for their
+  /// own. (NeoUI.)
+  ({double first, double spacing, double pill})? get arrangement =>
+      _arrangement;
+  ({double first, double spacing, double pill})? _arrangement;
+  set arrangement(({double first, double spacing, double pill})? value) {
+    _arrangement = value;
+  }
+
   /// The height of a tab's pill: the bar's, less its padding.
   double get pillHeight => math.max(_size.height - _padding.vertical, 0);
 
   /// Center of tab [index]: the end tabs' pills sit at the padding, and the
   /// others are evenly spaced between them.
   double tabCenter(int index) {
+    if (_arrangement case final a?) {
+      return a.first + index * a.spacing;
+    }
     final double first = _padding.left + pillWidth / 2;
     final double last = _size.width - _padding.right - pillWidth / 2;
     if (_count == 1) {

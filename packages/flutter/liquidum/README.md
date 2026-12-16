@@ -12,3 +12,10 @@ Small Android groups use isolated Liquidum shader passes, refresh during scrolli
 The tab bar lays out again when its text direction changes (upstream only
 repainted), so the platter and the search circle swap ends when an app flips
 between left-to-right and right-to-left without rebuilding the bar.
+
+The tab bar also animates every change to its layout (NeoUI): a new tab
+count, a search circle coming or going, a flipped text direction or a new
+width glide over 340ms; tabs taken away slide out under the platter's edge
+before they go; a label switched off fades while the icon moves to the
+middle of the tab; a new icon or color crossfades in. The tabs never pass
+through an opacity layer, which the content atlas cannot hold.

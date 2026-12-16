@@ -103,55 +103,156 @@ class TabContent extends StatelessWidget {
       dark: dark,
     );
 
-    return CustomMultiChildLayout(
-      delegate: _TabLayout(Directionality.of(context)),
-      children: <Widget>[
-        if (drawIcon || badge != null)
-          LayoutId(
-            id: _Part.icon,
-            // Laid out even when another layer draws it: the badge is placed
-            // by it.
-            child: _Unpainted(
-              unpainted: !drawIcon,
-              child: IconTheme.merge(
-                data: IconThemeData(color: color, size: 26),
-                child: icon,
-              ),
-            ),
+    // NeoUI: the label comes and goes with an animation, the icon gliding
+    // between its place over the label and the middle of the tab; a new
+    // icon or color crossfades in.
+    final bool still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    return TweenAnimationBuilder<double>(
+      duration: still ? Duration.zero : const Duration(milliseconds: 300),
+      curve: Curves.easeInOutCubic,
+      tween: Tween<double>(end: item.showLabel ? 1 : 0),
+      builder: (BuildContext context, double labelShown, _) =>
+          CustomMultiChildLayout(
+            delegate: _TabLayout(Directionality.of(context), labelShown),
+            children: <Widget>[
+              if (drawIcon || badge != null)
+                LayoutId(
+                  id: _Part.icon,
+                  // Laid out even when another layer draws it: the badge is
+                  // placed by it.
+                  child: _Unpainted(
+                    unpainted: !drawIcon,
+                    child: TabIconSwap(color: color, still: still, child: icon),
+                  ),
+                ),
+              if (drawLabel && labelShown > 0.001)
+                LayoutId(
+                  id: _Part.label,
+                  child: Text(
+                    item.label,
+                    maxLines: 1,
+                    softWrap: false,
+                    textAlign: TextAlign.center,
+                    overflow: TextOverflow.visible,
+                    // UIKit's tab labels keep their 10pt at every text size.
+                    textScaler: TextScaler.noScaling,
+                    style: labelStyle(style, selected: selected).copyWith(
+                      color: color.withValues(alpha: color.a * labelShown),
+                    ),
+                  ),
+                ),
+              if (badge != null)
+                LayoutId(
+                  id: _Part.badge,
+                  child: TabBadge(
+                    text: badge,
+                    color: GlassTabBarStyle.resolve(
+                      item.badgeColor ??
+                          style.badgeColor ??
+                          GlassTabBarStyle.systemRed,
+                      dark: dark,
+                    ),
+                  ),
+                ),
+            ],
           ),
-        if (drawLabel && item.showLabel)
-          LayoutId(
-            id: _Part.label,
-            child: Text(
-              item.label,
-              maxLines: 1,
-              softWrap: false,
-              textAlign: TextAlign.center,
-              overflow: TextOverflow.visible,
-              // UIKit's tab labels keep their 10pt at every text size.
-              textScaler: TextScaler.noScaling,
-              style: labelStyle(
-                style,
-                selected: selected,
-              ).copyWith(color: color),
-            ),
-          ),
-        if (badge != null)
-          LayoutId(
-            id: _Part.badge,
-            child: TabBadge(
-              text: badge,
-              color: GlassTabBarStyle.resolve(
-                item.badgeColor ??
-                    style.badgeColor ??
-                    GlassTabBarStyle.systemRed,
-                dark: dark,
-              ),
-            ),
-          ),
-      ],
     );
   }
+}
+
+/// A tab's icon in [color] at 26pt, crossfading (by color, never with an
+/// opacity layer, which the content atlas cannot hold) and scaling into a
+/// new icon, and easing into a new color (NeoUI).
+class TabIconSwap extends StatefulWidget {
+  const TabIconSwap({
+    super.key,
+    required this.color,
+    required this.child,
+    this.still = false,
+  });
+
+  final Color color;
+  final Widget child;
+  final bool still;
+
+  @override
+  State<TabIconSwap> createState() => _TabIconSwapState();
+}
+
+class _TabIconSwapState extends State<TabIconSwap>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _swap = AnimationController(
+    vsync: this,
+    value: 1,
+    duration: const Duration(milliseconds: 260),
+  );
+  Widget? _old;
+  Color? _oldColor;
+
+  static bool _same(Widget a, Widget b) {
+    if (a is Icon && b is Icon) {
+      return a.icon == b.icon && a.key == b.key;
+    }
+    return Widget.canUpdate(a, b);
+  }
+
+  @override
+  void didUpdateWidget(TabIconSwap old) {
+    super.didUpdateWidget(old);
+    if (!_same(old.child, widget.child)) {
+      if (widget.still) {
+        _old = null;
+        _swap.value = 1;
+      } else {
+        _old = old.child;
+        _oldColor = old.color;
+        _swap.forward(from: 0);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _swap.dispose();
+    super.dispose();
+  }
+
+  Widget _themed(Widget icon, Color color, double shown, double scale) =>
+      Transform.scale(
+        scale: scale,
+        child: IconTheme.merge(
+          data: IconThemeData(
+            color: color.withValues(alpha: color.a * shown),
+            size: 26,
+          ),
+          child: icon,
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<Color?>(
+    duration: widget.still ? Duration.zero : const Duration(milliseconds: 260),
+    curve: Curves.easeInOut,
+    tween: ColorTween(end: widget.color),
+    builder: (BuildContext context, Color? color, _) => AnimatedBuilder(
+      animation: _swap,
+      builder: (BuildContext context, _) {
+        final Color now = color ?? widget.color;
+        final double t = Curves.easeInOutCubic.transform(_swap.value);
+        final Widget? old = _old;
+        if (old == null || t >= 1) {
+          return _themed(widget.child, now, 1, 1);
+        }
+        return Stack(
+          alignment: Alignment.center,
+          children: <Widget>[
+            _themed(old, _oldColor ?? now, 1 - t, 1 - .35 * t),
+            _themed(widget.child, now, t, .65 + .35 * t),
+          ],
+        );
+      },
+    ),
+  );
 }
 
 enum _Part { icon, label, badge }
@@ -195,9 +296,13 @@ class _RenderUnpainted extends RenderProxyBox {
 }
 
 class _TabLayout extends MultiChildLayoutDelegate {
-  _TabLayout(this.direction);
+  _TabLayout(this.direction, [this.labelShown = 1]);
 
   final TextDirection direction;
+
+  /// How much the label shows: without it the icon sits in the middle of
+  /// the tab (NeoUI).
+  final double labelShown;
 
   static const double _symbolCenter = 24;
   static const double _labelTop = 38.7;
@@ -209,11 +314,12 @@ class _TabLayout extends MultiChildLayoutDelegate {
   @override
   void performLayout(Size size) {
     final double center = size.width / 2;
+    final double lift = (size.height / 2 - _symbolCenter) * (1 - labelShown);
     Rect? icon;
     if (hasChild(_Part.icon)) {
       final Size s = layoutChild(_Part.icon, BoxConstraints.loose(size));
       icon = Rect.fromCenter(
-        center: Offset(center, _symbolCenter),
+        center: Offset(center, _symbolCenter + lift),
         width: s.width,
         height: s.height,
       );
@@ -227,7 +333,10 @@ class _TabLayout extends MultiChildLayoutDelegate {
       );
       positionChild(
         _Part.label,
-        Offset(center - s.width / 2, _labelTop + (_labelHeight - s.height) / 2),
+        Offset(
+          center - s.width / 2,
+          _labelTop + (_labelHeight - s.height) / 2 + lift * .6,
+        ),
       );
     }
     if (hasChild(_Part.badge)) {
@@ -239,7 +348,7 @@ class _TabLayout extends MultiChildLayoutDelegate {
           direction == TextDirection.rtl
               ? at.left + _badgeOverlap - s.width
               : at.right - _badgeOverlap,
-          _badgeTop,
+          _badgeTop + lift,
         ),
       );
     }
@@ -247,7 +356,8 @@ class _TabLayout extends MultiChildLayoutDelegate {
 
   @override
   bool shouldRelayout(_TabLayout oldDelegate) =>
-      oldDelegate.direction != direction;
+      oldDelegate.direction != direction ||
+      oldDelegate.labelShown != labelShown;
 }
 
 /// UIKit's tab bar badge: [text] in white 12pt medium, centered on a

@@ -22,8 +22,31 @@ class _NavigationPageState extends State<NavigationPage> {
   ];
   @override
   void dispose() {
+    route?.removeStatusListener(routeStatus);
     controller.dispose();
     super.dispose();
+  }
+
+  // The bars come in once the page has faded in: glass under the route's
+  // fade would be drawn through a save layer, and costs frames.
+  bool entered = false;
+  Animation<double>? route;
+  void routeStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed && !entered && mounted) {
+      setState(() => entered = true);
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final animation = ModalRoute.of(context)?.animation;
+    if (animation != route) {
+      route?.removeStatusListener(routeStatus);
+      route = animation;
+      animation?.addStatusListener(routeStatus);
+      if (animation == null || animation.isCompleted) entered = true;
+    }
   }
 
   int count = 3, position = 1;
@@ -137,18 +160,26 @@ class _NavigationPageState extends State<NavigationPage> {
                   onChanged: (i) => setState(() => action = i),
                 ),
               ),
-              builder: (_, t, child) => t == 0
-                  ? const SizedBox.shrink()
-                  : ClipRect(
-                      child: Align(
-                        heightFactor: t,
-                        alignment: Alignment.topCenter,
-                        child: IgnorePointer(
-                          ignoring: !showAction,
-                          child: Opacity(opacity: t, child: child),
-                        ),
+              // Revealed by its height alone: no Opacity over the glass
+              // segments, and no clip once it is open, so their lens can
+              // grow past the row.
+              builder: (_, t, child) => Offstage(
+                offstage: t == 0,
+                child: ClipRect(
+                  clipBehavior: t < 1 ? Clip.hardEdge : Clip.none,
+                  child: Align(
+                    heightFactor: t,
+                    alignment: Alignment.topCenter,
+                    child: IgnorePointer(
+                      ignoring: !showAction,
+                      child: Transform.translate(
+                        offset: Offset(0, -10 * (1 - t)),
+                        child: child,
                       ),
                     ),
+                  ),
+                ),
+              ),
             ),
             const Divider(),
             const Text('Position'),
@@ -322,7 +353,7 @@ class _NavigationPageState extends State<NavigationPage> {
         right: margin.right,
         bottom: margin.bottom,
         child: _BarFade(
-          active: standalone,
+          active: standalone && entered,
           initial: false,
           child: AnimatedAlign(
             duration: duration,
@@ -436,10 +467,14 @@ class _NavigationPageState extends State<NavigationPage> {
                       child: NeoTabScaffold(
                         controller: controller,
                         restartOnSelection: true,
-                        barBuilder: (bar) => _BarFade(
-                          active: !standalone,
-                          initial: !visited,
-                          child: bar,
+                        // The pane slides sideways; its bar only slides
+                        // down and up, as the studio's does.
+                        barBuilder: (bar) => _PaneShift.counter(
+                          child: _BarFade(
+                            active: !standalone && entered,
+                            initial: !visited,
+                            child: bar,
+                          ),
                         ),
                         brightness: night ? Brightness.dark : theme.brightness,
                         adaptive: false,
@@ -521,6 +556,8 @@ class _NavSegments extends StatelessWidget {
   );
 }
 
+// The two panes slide side by side, as pages do: no Opacity, which would
+// put their glass in a save layer.
 class _Pane extends StatelessWidget {
   const _Pane({
     super.key,
@@ -531,25 +568,61 @@ class _Pane extends StatelessWidget {
   });
   final bool active;
   final Widget child;
+
+  /// The side the pane waits on while hidden: -1 left, 1 right.
   final double direction;
   final Duration duration;
   @override
-  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-    duration: duration,
-    curve: Curves.linear,
-    tween: Tween(begin: direction < 0 ? 1 : 0, end: active ? 1 : 0),
-    child: RepaintBoundary(child: child),
-    builder: (_, value, content) => Offstage(
-      offstage: value == 0,
-      child: TickerMode(
-        enabled: value > 0 || active,
-        child: IgnorePointer(
-          ignoring: !active,
-          child: Opacity(opacity: value, child: content),
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => TweenAnimationBuilder<double>(
+      duration: duration,
+      curve: Curves.easeInOutCubic,
+      tween: Tween(begin: direction < 0 ? 1 : 0, end: active ? 1 : 0),
+      child: RepaintBoundary(
+        child: ColoredBox(
+          color: Theme.of(context).scaffoldBackgroundColor,
+          child: child,
         ),
       ),
+      builder: (_, value, content) {
+        final dx = direction * (1 - value) * constraints.maxWidth;
+        return Offstage(
+          offstage: value == 0,
+          child: TickerMode(
+            enabled: value > 0 || active,
+            child: IgnorePointer(
+              ignoring: !active,
+              child: _PaneShift(
+                dx: dx,
+                child: Transform.translate(
+                  offset: Offset(dx, 0),
+                  child: content,
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     ),
   );
+}
+
+/// How far its pane has slid sideways, so its bar can hold still.
+class _PaneShift extends InheritedWidget {
+  const _PaneShift({required this.dx, required super.child});
+  final double dx;
+
+  /// Undoes the pane's slide for [child].
+  static Widget counter({required Widget child}) => Builder(
+    builder: (context) {
+      final dx =
+          context.dependOnInheritedWidgetOfExactType<_PaneShift>()?.dx ?? 0;
+      return Transform.translate(offset: Offset(-dx, 0), child: child);
+    },
+  );
+
+  @override
+  bool updateShouldNotify(_PaneShift old) => old.dx != dx;
 }
 
 class _Collection extends StatelessWidget {

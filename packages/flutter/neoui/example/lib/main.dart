@@ -235,8 +235,10 @@ class _GalleryState extends State<Gallery> with SingleTickerProviderStateMixin {
                                         ),
                                         child: section != 'Controls'
                                             ? _ExitFrame(
-                                                cacheEntry:
-                                                    section == 'Navigation',
+                                                // A snapshot of the page
+                                                // on entry costs a frame;
+                                                // its glass comes in after.
+                                                cacheEntry: false,
                                                 animation: a,
                                                 child: child,
                                               )
