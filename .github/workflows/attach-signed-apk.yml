@@ -35,7 +35,9 @@ jobs:
           TAG: ${{ inputs.tag }}
         run: |
           apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
-          digest=$("$apksigner" verify --print-certs "NeoUI-${TAG}-demo-arm64.apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          out=$("$apksigner" verify --print-certs "NeoUI-${TAG}-demo-arm64.apk" 2>/dev/null)
+          echo "$out" | grep -i "certificate"
+          digest=$(echo "$out" | grep -i "certificate SHA-256 digest" | head -1 | awk '{print $NF}')
           test "$digest" = "$DEMO_CERT_SHA256" || { echo "Unexpected certificate $digest"; exit 1; }
       - name: Replace the release's APK
         env:
