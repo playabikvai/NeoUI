@@ -113,6 +113,51 @@ void main() {
     }
   });
 
+  testWidgets('the held search circle swells with its symbol and lets go', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    var searched = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: liquid.GlassTabBar(
+              selectedIndex: 0,
+              onSelected: (i) => searched += i == 2 ? 1 : 0,
+              search: const liquid.GlassTabItem(
+                icon: Icon(Icons.search),
+                label: 'Search',
+              ),
+              items: const [
+                liquid.GlassTabItem(icon: Icon(Icons.home), label: 'Home'),
+                liquid.GlassTabItem(icon: Icon(Icons.star), label: 'Stars'),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final Offset at = tester.getCenter(find.byIcon(Icons.search));
+    final gesture = await tester.startGesture(at);
+    for (var f = 0; f < 20; f++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await gesture.moveBy(const Offset(0, -30));
+    for (var f = 0; f < 10; f++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await gesture.moveBy(const Offset(0, 30));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(searched, 1);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Navigation resets pages and separates the bar studio', (
     tester,
   ) async {

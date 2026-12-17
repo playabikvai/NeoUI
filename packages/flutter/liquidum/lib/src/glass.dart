@@ -44,6 +44,10 @@ part 'glass_press.dart';
 part 'glass_render.dart';
 part 'glass_sheet.dart';
 
+/// UIKit's interactive glass press, for glass the library draws by hand
+/// (the tab bar's search circle) rather than as a [Glass]. Not exported.
+typedef GlassPressModel = _GlassPress;
+
 /// UIKit's styles of glass (`UIGlassEffect.Style`).
 enum GlassStyle {
   /// Frosted glass, for bars, controls and anything with content on it.

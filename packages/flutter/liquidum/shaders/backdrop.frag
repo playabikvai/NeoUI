@@ -466,6 +466,12 @@ void main() {
       c = symbolsOver(normal, original, c);
       if (stage(kPressStage)) {
         c = wash(c, kWash * uTouch.w);
+        // The search circle's own press wash (NeoUI: Liquidum's interactive
+        // glass), uExtra[4].y.
+        if (uExtra[0].z > 0.0 && uExtra[4].y > 0.0 &&
+            capsule(p, uExtra[0]) <= d + 0.001) {
+          c = wash(c, uExtra[4].y);
+        }
       }
       if (diagnostic) {
         c = mix(c, vec3(1.0, 0.0, 1.0), 0.45 * hatch(p, px));

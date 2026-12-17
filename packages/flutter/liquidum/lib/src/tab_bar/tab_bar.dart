@@ -702,7 +702,7 @@ class _GlassTabBarState extends State<GlassTabBar>
         onSearchClose: _closeSearch,
         onSearchExit: _exitSearch,
         onSearchPress: (bool down) {
-          _minimize.pressSearch(down, _frameTime);
+          _minimize.pressSearch(_frameTime);
           _wake();
         },
         hasField: search != null && widget.searchController != null,
@@ -1479,6 +1479,7 @@ class _RenderGlassTabBar extends RenderBox
     _inspectorClip.layer = null;
     _inspectorPass.layer = null;
     _glowClip.layer = null;
+    _searchGlowClip.layer = null;
   }
 
   int get _tabCount => _count;
@@ -1513,6 +1514,10 @@ class _RenderGlassTabBar extends RenderBox
   // bar, and the search tab's circle.
   Offset _platterOrigin = Offset.zero;
   Rect _searchCircle = Rect.zero;
+
+  // The search circle where it rests (minimizing, but not pressed): where
+  // a finger on it is measured from (NeoUI).
+  Rect _searchResting = Rect.zero;
 
   // UIKit's minimized bar: 48pt circles, 7pt in from the row's ends (in its
   // 62pt circles' place), the accessory between them 8pt from each. Its
@@ -1588,12 +1593,16 @@ class _RenderGlassTabBar extends RenderBox
     var search = Rect.zero, close = Rect.zero, searchCircle = Rect.zero;
     var fieldRect = Rect.zero;
     if (_hasSearch) {
-      // The circle shrinks with the bar minimizing, and swells pressed.
+      // The circle shrinks with the bar minimizing, and under a finger
+      // swells, stretches toward it and drifts that way (NeoUI: Liquidum's
+      // interactive glass press).
       final Rect resting = Rect.lerp(_searchCircle, searchMin, m.size.value)!;
+      _searchResting = resting;
+      final press = m.searchGlass;
       searchCircle = Rect.fromCenter(
-        center: resting.center,
-        width: resting.width * m.searchPress.value,
-        height: resting.height * m.searchPress.value,
+        center: resting.center + press.drift,
+        width: resting.width * press.scaleX,
+        height: resting.height * press.scaleY,
       );
       search = searchCircle;
       if (_hasField) {
@@ -1956,6 +1965,9 @@ class _RenderGlassTabBar extends RenderBox
         _tapped = event.pointer;
         _tappedGlass = glass;
         if (glass == 1) {
+          _minimize.searchGlass
+            ..size = _searchResting.size
+            ..down(event.localPosition - _searchResting.topLeft);
           onSearchPress?.call(true);
         }
         return;
@@ -1975,6 +1987,12 @@ class _RenderGlassTabBar extends RenderBox
         _forwarded = null;
       }
     } else if (event.pointer == _tapped) {
+      if (event is PointerMoveEvent && _tappedGlass == 1) {
+        _minimize.searchGlass.move(
+          event.localPosition - _searchResting.topLeft,
+        );
+        onSearchPress?.call(true);
+      }
       if (event is PointerUpEvent &&
           _glassAt(event.localPosition) == _tappedGlass) {
         switch (_tappedGlass) {
@@ -1989,6 +2007,7 @@ class _RenderGlassTabBar extends RenderBox
       }
       if (event is PointerUpEvent || event is PointerCancelEvent) {
         if (_tappedGlass == 1) {
+          _minimize.searchGlass.up();
           onSearchPress?.call(false);
         }
         _tapped = null;
@@ -2268,6 +2287,9 @@ class _RenderGlassTabBar extends RenderBox
           appearance.chroma,
           appearance.refraction,
           _blurSigma * collapsed,
+          _optics & GlassTabBarOptics.press == 0
+              ? 0
+              : _minimize.searchGlass.wash,
         );
       // Filtered: the lens magnifies the content (the capture the engine
       // samples at the nearest pixel; the shader filters it).
@@ -2351,6 +2373,7 @@ class _RenderGlassTabBar extends RenderBox
       paintGlassShadows(canvas(), lensShape, _lens.shadows, lifted);
     }
     _paintGlow(context, offset, platter);
+    _paintSearchGlow(context, offset, shapes.search);
 
     // Pass 2, the lens: the same capture, with the tabs under it lifted into
     // it (drawn by its shader from the content atlas).
@@ -2546,15 +2569,16 @@ class _RenderGlassTabBar extends RenderBox
               shapes.search.center.dy,
             )
           : shapes.search.center,
-      // It swells with the circle while pressed (NeoUI), as the glass's
-      // content does in UIKit.
+      // It swells and stretches with the circle under a finger (NeoUI), as
+      // what is on Liquidum's interactive glass does.
       (_hasField ? 1 + (_fieldIconScale - 1) * open : 1) *
           _circlePresence *
-          m.searchPress.value,
+          m.searchGlass.scaleX,
       _circlePresence,
       0,
       null,
       _searchIconLayers,
+      stretch: m.searchGlass.scaleY / m.searchGlass.scaleX,
     );
     final double searchFade = m.searchFade.value.clamp(0.0, 1.0);
     if (_searchField case final RenderBox field when !shapes.search.isEmpty) {
@@ -2604,8 +2628,11 @@ class _RenderGlassTabBar extends RenderBox
     double shown,
     double blur,
     RRect? clip,
-    _MorphLayers layers,
-  ) {
+    _MorphLayers layers, {
+    // Its height's scale against its width's, for a child stretched with
+    // the glass under it (NeoUI).
+    double stretch = 1,
+  }) {
     if (child == null || !child.hasSize || shown <= 0.004) {
       layers.clear();
       return;
@@ -2613,7 +2640,7 @@ class _RenderGlassTabBar extends RenderBox
     final Offset at = center - child.size.center(Offset.zero);
     final Matrix4 transform = Matrix4.identity()
       ..translateByDouble(center.dx, center.dy, 0, 1)
-      ..scaleByDouble(scale, scale, 1, 1)
+      ..scaleByDouble(scale, scale * stretch, 1, 1)
       ..translateByDouble(-center.dx, -center.dy, 0, 1);
     void paintChild(PaintingContext context, Offset offset) {
       if (blur < 0.05) {
@@ -2728,6 +2755,45 @@ class _RenderGlassTabBar extends RenderBox
   }
 
   final LayerHandle<ClipRRectLayer> _glowClip = LayerHandle<ClipRRectLayer>();
+
+  // The glow under a finger on the search circle, as on Liquidum's
+  // interactive glass (NeoUI): its disk, blurred, clipped to the circle,
+  // following the circle's swell and stretch.
+  void _paintSearchGlow(PaintingContext context, Offset offset, Rect circle) {
+    final press = _minimize.searchGlass;
+    final Offset? glow = press.glowCenter;
+    final double alpha = press.glowAlpha;
+    if (_optics & GlassTabBarOptics.press == 0 ||
+        !_hasSearch ||
+        circle.isEmpty ||
+        glow == null ||
+        alpha < 1 / 512) {
+      _searchGlowClip.layer = null;
+      return;
+    }
+    final Offset from = glow - _searchResting.size.center(Offset.zero);
+    final Offset center =
+        circle.center + Offset(from.dx * press.scaleX, from.dy * press.scaleY);
+    _searchGlowClip.layer = context.pushClipRRect(
+      needsCompositing,
+      offset,
+      circle,
+      RRect.fromRectAndRadius(circle, Radius.circular(circle.shortestSide / 2)),
+      (PaintingContext context, Offset offset) {
+        context.canvas.drawCircle(
+          offset + center,
+          press.glowSize / 2,
+          Paint()
+            ..color = Color.fromRGBO(255, 255, 255, alpha)
+            ..maskFilter = MaskFilter.blur(BlurStyle.normal, press.glowSigma),
+        );
+      },
+      oldLayer: _searchGlowClip.layer,
+    );
+  }
+
+  final LayerHandle<ClipRRectLayer> _searchGlowClip =
+      LayerHandle<ClipRRectLayer>();
 
   // The ovalization of UIKit's glass shapes, for the glass's distance field.
   static const double _ovalization = 0.5;
@@ -3048,13 +3114,14 @@ class _BackdropUniforms {
     double selection,
     double chroma,
     double refraction,
-    double blur,
-  ) {
+    double blur, [
+    double searchWash = 0,
+  ]) {
     extra[0].setRect(search);
     extra[1].setRect(accessory);
     extra[2].setRect(close);
     extra[3].set(content, selection, chroma, refraction);
-    extra[4].set(blur, 0, 0, 0);
+    extra[4].set(blur, searchWash, 0, 0);
   }
 
   // A tint's slots: at its gradient's start (over white glass, with its

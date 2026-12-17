@@ -254,6 +254,21 @@ class _GlassPress extends ChangeNotifier {
       ..translateByDouble(-c.dx, -c.dy, 0, 1);
   }
 
+  /// The glass's scale across and down now: the swell, stretched along
+  /// the drag (NeoUI, for glass drawn by hand, such as the tab bar's).
+  double get scaleX {
+    final double a = _along.dx * _along.dx - _along.dy * _along.dy;
+    return _swell.value * math.pow(1 + _stretch.value, a).toDouble();
+  }
+
+  double get scaleY {
+    final double a = _along.dx * _along.dx - _along.dy * _along.dy;
+    return _swell.value * math.pow(1 + _stretch.value, -a).toDouble();
+  }
+
+  /// How far the glass has moved toward the finger (points).
+  Offset get drift => Offset(_driftX.value, _driftY.value);
+
   bool get isIdentity =>
       _swell.value == 1 &&
       _stretch.value == 0 &&

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../glass.dart' show GlassPressModel;
 import 'spring.dart';
 
 /// The motion of UIKit's tab bar collapsing and expanding again, as
@@ -61,14 +62,6 @@ class GlassTabBarMinimize {
   /// The field taking the keyboard: narrower, a close button beside it.
   final GlassSpring focus = GlassSpring(response: 0.3, dampingRatio: 0.8);
 
-  /// The search circle swelling under the finger, as UIKit's glass buttons
-  /// do (62pt to 79pt within 0.16s of a tap).
-  final GlassSpring searchPress = GlassSpring(
-    response: 0.3,
-    dampingRatio: 0.8,
-    value: 1,
-  );
-
   bool _minimized = false;
   bool _searching = false;
   bool _focused = false;
@@ -102,11 +95,18 @@ class GlassTabBarMinimize {
     searchOpen,
     searchFade,
     focus,
-    searchPress,
   ];
 
+  /// The search circle under a finger, as UIKit's interactive glass: it
+  /// swells, stretches toward the finger and drifts a little that way,
+  /// with its symbol, and washes and glows (NeoUI; Liquidum's [Glass]
+  /// press).
+  final GlassPressModel searchGlass = GlassPressModel();
+
   bool get isSettled =>
-      _pending.isEmpty && _all.every((GlassSpring s) => s.isSettled);
+      _pending.isEmpty &&
+      !searchGlass.isActive &&
+      _all.every((GlassSpring s) => s.isSettled);
 
   void _later(double at, GlassSpring spring, double to) {
     _pending.removeWhere(((double, GlassSpring, double) p) => p.$2 == spring);
@@ -232,10 +232,10 @@ class GlassTabBarMinimize {
     _now ??= now;
   }
 
-  /// The finger down on the search circle, or up.
-  void pressSearch(bool down, double now) {
+  /// A finger on the search circle moved (down, along or up): the motion
+  /// runs from [now].
+  void pressSearch(double now) {
     _restart(now);
-    searchPress.target = down ? 79 / 62 : 1;
     _now ??= now;
   }
 
@@ -260,6 +260,7 @@ class GlassTabBarMinimize {
       spring.target = to;
     }
     _step(math.max(now - t, 0));
+    searchGlass.tick(now);
     return !isSettled;
   }
 
