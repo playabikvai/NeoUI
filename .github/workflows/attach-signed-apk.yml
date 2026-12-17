@@ -1,0 +1,45 @@
+name: Attach signed demo APK
+# Replaces a release's APK with a copy signed by the stable demo key, which
+# is kept outside GitHub. Only an APK whose signing certificate matches the
+# pinned fingerprint is attached.
+on:
+  push:
+    branches: [fix/tab-bar-studio]
+    paths: [.github/workflows/attach-signed-apk.yml]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag, such as v0.1.0-dev.32
+        required: true
+      url:
+        description: Short-lived download link of the signed APK
+        required: true
+permissions:
+  contents: write
+env:
+  DEMO_CERT_SHA256: e0fb9f1e6fd7746e4442e09cde3f9ae9f59fc4cdc3b00ea308ef4e66f8756ceb
+jobs:
+  attach:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the signed APK
+        env:
+          URL: ${{ inputs.url }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          case "$TAG" in v[0-9]*) ;; *) echo "Bad tag"; exit 1;; esac
+          curl -fsSL "$URL" -o "NeoUI-${TAG}-demo-arm64.apk"
+      - name: Check its signing certificate
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          digest=$("$apksigner" verify --print-certs "NeoUI-${TAG}-demo-arm64.apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          test "$digest" = "$DEMO_CERT_SHA256" || { echo "Unexpected certificate $digest"; exit 1; }
+      - name: Replace the release's APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh release upload "$TAG" "NeoUI-${TAG}-demo-arm64.apk" --clobber -R "$GITHUB_REPOSITORY"
