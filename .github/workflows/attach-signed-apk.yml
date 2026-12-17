@@ -54,12 +54,21 @@ jobs:
           TAG: ${{ inputs.tag }}
           TARGET: ${{ inputs.target }}
         run: |
-          gh release create "$TAG" "NeoUI-${TAG}-demo-arm64.apk" \
-            --repo "$GITHUB_REPOSITORY" \
-            --target "$TARGET" \
-            --prerelease \
-            --title "NeoUI ${TAG} (Demo) (Android arm64)" \
-            --notes "Android arm64 demo built at ${TARGET::7}, signed with the stable demo key (certificate SHA-256 ${DEMO_CERT_SHA256}). Later demo builds install over it."
+          apk="NeoUI-${TAG}-demo-arm64.apk"
+          notes="Android arm64 demo built at ${TARGET::7}, signed with the stable demo key (certificate SHA-256 ${DEMO_CERT_SHA256}). Later demo builds install over it."
+          # A draft made beforehand (immutable releases take their files
+          # before they are published) gets the APK and is published.
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft -q .isDraft | grep -q true; then
+            gh release upload "$TAG" "$apk" --repo "$GITHUB_REPOSITORY"
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease
+          else
+            gh release create "$TAG" "$apk" \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$TARGET" \
+              --prerelease \
+              --title "NeoUI ${TAG} (Demo) (Android arm64)" \
+              --notes "$notes"
+          fi
       - name: Remove the build release
         if: inputs.build_tag != ''
         env:
