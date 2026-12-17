@@ -3,6 +3,11 @@ import 'package:liquidum/liquidum.dart' as liquid;
 import 'src/stepper.dart';
 import 'src/presentations.dart';
 export 'src/presentations.dart' show NeoColorBackdrop;
+export 'src/style.dart';
+export 'src/tabs.dart';
+export 'src/crisp_icon.dart';
+export 'src/dialogs.dart';
+export 'src/search_bar.dart';
 
 import 'src/button_motion.dart';
 
@@ -30,25 +35,6 @@ abstract final class NeoCore {
       liquid.GlassTabBar.precache(),
     ]);
   }
-}
-
-/// Place above the surfaces and controls that share a rendering preference.
-/// The host MaterialApp owns color, typography and brightness.
-class NeoTheme extends StatelessWidget {
-  const NeoTheme({super.key, required this.child, this.glassEnabled = true});
-  final Widget child;
-  final bool glassEnabled;
-
-  @override
-  Widget build(BuildContext context) => glass.LiquidGlassTheme(
-    data: glass.LiquidGlassThemeData(
-      supportLiquidGlassOnAndroid: glassEnabled,
-      defaultMode: glassEnabled
-          ? glass.GlassRenderMode.auto
-          : glass.GlassRenderMode.material,
-    ),
-    child: child,
-  );
 }
 
 class NeoGlassContainer extends StatelessWidget {
@@ -811,10 +797,3 @@ class NeoPopUpButton<T extends Object> extends StatelessWidget {
           );
   }
 }
-
-/// Liquidum's full tab APIs, including independent navigation stacks.
-typedef NeoTabBar = liquid.GlassTabBar;
-typedef NeoTabItem = liquid.GlassTabItem;
-typedef NeoTabScaffold = liquid.GlassTabScaffold;
-typedef NeoTab = liquid.GlassTab;
-typedef NeoTabController = liquid.GlassTabController;

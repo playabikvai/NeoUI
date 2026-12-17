@@ -61,7 +61,8 @@ class _NavigationPageState extends State<NavigationPage> {
   int events = 0;
   int action = 0;
   static const actions = [
-    ('Search', 'Search tabs', CupertinoIcons.search),
+    // The search circle takes NeoUI's own magnifying glass.
+    ('Search', 'Search tabs', null),
     ('Add', 'Add tab', CupertinoIcons.plus),
     ('Next', 'Next tab', CupertinoIcons.arrow_right),
     ('Reset', 'Reset settings', CupertinoIcons.arrow_counterclockwise),
@@ -317,10 +318,7 @@ class _NavigationPageState extends State<NavigationPage> {
       final circle = showAction
           ? NeoTabItem(
               label: actions[action].$2,
-              icon: Icon(
-                actions[action].$3,
-                key: ValueKey('nav-action-$action'),
-              ),
+              icon: actions[action].$3,
               unselectedColor: disabled ? theme.disabledColor : null,
             )
           : null;
@@ -333,8 +331,8 @@ class _NavigationPageState extends State<NavigationPage> {
             id: item.$1,
             label: item.$1,
             showLabel: labels,
-            icon: Icon(alternate ? variants[i] : item.$2),
-            selectedIcon: Icon(alternate ? variants[i] : item.$3),
+            icon: alternate ? variants[i] : item.$2,
+            selectedIcon: alternate ? variants[i] : item.$3,
           ),
       ];
       // Liquidum sizes the bar as UIKit does (up to three tabs hug them,
@@ -342,10 +340,6 @@ class _NavigationPageState extends State<NavigationPage> {
       // The bar is kept as one widget, never re-keyed or wrapped in a save
       // layer, so its glass keeps reading the screen behind it.
       final bar = NeoTabBar(
-        brightness: theme.brightness,
-        adaptive: false,
-        labelStyle: labelStyle,
-        reduceTransparency: !widget.glass,
         selectedIndex: slot(selected),
         onSelected: choose,
         onReselected: choose,
@@ -481,12 +475,9 @@ class _NavigationPageState extends State<NavigationPage> {
                           ),
                         ),
                         brightness: night ? Brightness.dark : theme.brightness,
-                        adaptive: false,
                         glassColor: night ? const Color(0x98202450) : null,
                         selectedColor: night ? const Color(0xffb9c8ff) : null,
-                        labelStyle: labelStyle,
                         onTabChanged: (_) => setState(() {}),
-                        reduceTransparency: !widget.glass,
                         minimizeOnScroll: true,
                         barMargin: margin,
                         backgroundColor: theme.scaffoldBackgroundColor,

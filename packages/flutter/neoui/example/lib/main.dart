@@ -1,3 +1,4 @@
+import 'presentations.dart';
 import 'controls.dart';
 import 'navigation.dart';
 import "buttons.dart";
@@ -89,12 +90,17 @@ class _GalleryState extends State<Gallery> with SingleTickerProviderStateMixin {
     // The Navigation page is drawn once, hidden under the home page, as
     // the app starts, so that its first opening does not stall on building
     // it and preparing its glass for the GPU.
-    builder: (context, child) => _WarmUp(
-      warm: NeoTheme(
-        glassEnabled: glass,
-        child: NeoButtonSurface(child: NavigationPage(glass: glass)),
+    // The gallery's fonts, set once for every NeoUI component.
+    builder: (context, child) => NeoTheme(
+      glassEnabled: glass,
+      fonts: galleryFonts,
+      child: _WarmUp(
+        warm: NeoTheme(
+          glassEnabled: glass,
+          child: NeoButtonSurface(child: NavigationPage(glass: glass)),
+        ),
+        child: child!,
       ),
-      child: child!,
     ),
     home: NeoTheme(
       glassEnabled: glass,
@@ -221,12 +227,14 @@ class _GalleryState extends State<Gallery> with SingleTickerProviderStateMixin {
                             'Buttons',
                             'Controls',
                             'Navigation',
+                            'Search & alerts',
                           ])
                             NeoButton(
                               label: section,
                               icon: switch (section) {
                                 'Buttons' => Icons.widgets,
                                 'Controls' => Icons.tune,
+                                'Search & alerts' => Icons.search,
                                 _ => Icons.explore,
                               },
                               style: NeoButtonStyle.prominentGlass,
@@ -243,7 +251,9 @@ class _GalleryState extends State<Gallery> with SingleTickerProviderStateMixin {
                                         opacity: a.drive(
                                           CurveTween(curve: Curves.easeInOut),
                                         ),
-                                        child: section != 'Controls'
+                                        child:
+                                            section == 'Navigation' ||
+                                                section == 'Buttons'
                                             ? _ExitFrame(
                                                 // A snapshot of the page
                                                 // on entry costs a frame;
@@ -260,6 +270,8 @@ class _GalleryState extends State<Gallery> with SingleTickerProviderStateMixin {
                                       child: switch (section) {
                                         'Buttons' => const ButtonsPage(),
                                         'Controls' => const ControlsPage(),
+                                        'Search & alerts' =>
+                                          const PresentationsPage(),
                                         _ => NavigationPage(glass: glass),
                                       },
                                     ),
@@ -465,3 +477,11 @@ class _WarmUpState extends State<_WarmUp> {
     ],
   );
 }
+
+/// The gallery's typefaces, given to every NeoUI component through
+/// [NeoTheme].
+const galleryFonts = NeoFonts(
+  family: 'SFDisplay',
+  fallback: ['SFArabic'],
+  rounded: 'SFRounded',
+);

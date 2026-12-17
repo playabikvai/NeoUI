@@ -190,23 +190,23 @@ void main() {
       tester
           .widgetList<Opacity>(
             find.ancestor(
-              of: find.byType(NeoTabBar),
+              of: find.byType(liquid.GlassTabBar),
               matching: find.byType(Opacity),
             ),
           )
           .every((o) => o.opacity == 1),
       isTrue,
     );
-    final bar = find.byType(NeoTabBar);
+    final bar = find.byType(liquid.GlassTabBar);
     expect(find.byType(NeoTabScaffold), findsOneWidget);
     expect(bar, findsOneWidget);
     final list = find.byKey(const ValueKey('Explore'));
     await tester.drag(list, const Offset(0, -170));
     await tester.pumpAndSettle();
-    expect(tester.widget<NeoTabBar>(bar).minimized, isTrue);
+    expect(tester.widget<liquid.GlassTabBar>(bar).minimized, isTrue);
     await tester.drag(list, const Offset(0, 55));
     await tester.pumpAndSettle();
-    expect(tester.widget<NeoTabBar>(bar).minimized, isFalse);
+    expect(tester.widget<liquid.GlassTabBar>(bar).minimized, isFalse);
     final y = tester.getTopLeft(find.text('Iris')).dy;
     Future<void> select(int index) async {
       final rect = tester.getRect(bar);
@@ -214,7 +214,7 @@ void main() {
         Offset(rect.left + rect.width * (index + .5) / 3, rect.center.dy),
       );
       await tester.pumpAndSettle();
-      expect(tester.widget<NeoTabBar>(bar).selectedIndex, index);
+      expect(tester.widget<liquid.GlassTabBar>(bar).selectedIndex, index);
     }
 
     await select(1);
@@ -232,18 +232,18 @@ void main() {
     expect(find.text('Tap Explore again to return'), findsNothing);
     await select(1);
     expect(find.text('Tap Day again to return'), findsNothing);
-    expect(tester.widget<NeoTabBar>(bar).glassColor, isNull);
+    expect(tester.widget<liquid.GlassTabBar>(bar).glassColor, isNull);
     await select(2);
-    expect(tester.widget<NeoTabBar>(bar).glassColor, isNotNull);
-    expect(tester.widget<NeoTabBar>(bar).labelStyle?.fontSize, 12);
+    expect(tester.widget<liquid.GlassTabBar>(bar).glassColor, isNotNull);
+    expect(tester.widget<liquid.GlassTabBar>(bar).labelStyle?.fontSize, 12);
     await tester.tap(find.text('Tab bar'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 120));
-    expect(find.byType(NeoTabBar), findsNWidgets(2));
+    expect(find.byType(liquid.GlassTabBar), findsNWidgets(2));
     for (int i = 0; i < 10; i++) {
       expect(
         find.ancestor(
-          of: find.byType(NeoTabBar),
+          of: find.byType(liquid.GlassTabBar),
           matching: find.byType(ImageFiltered),
         ),
         findsNothing,
@@ -252,7 +252,7 @@ void main() {
     }
     await tester.pumpAndSettle();
     expect(find.byType(NeoTabScaffold), findsNothing);
-    expect(tester.widget<NeoTabBar>(bar).selectedIndex, 0);
+    expect(tester.widget<liquid.GlassTabBar>(bar).selectedIndex, 0);
     expect(find.text('Tab bar studio'), findsOneWidget);
     await select(1);
     expect(find.textContaining('Selections: 1'), findsOneWidget);
@@ -260,7 +260,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byType(NeoSwitch).last);
     await tester.pumpAndSettle();
-    final search = find.byKey(const ValueKey('nav-action-0'));
+    final search = find.bySemanticsLabel('Search tabs');
     expect(search, findsOneWidget);
     await tester.tap(find.text('Left'));
     await tester.pumpAndSettle();
@@ -271,7 +271,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byType(ListTile).first);
     await tester.pumpAndSettle();
-    expect(tester.widget<NeoTabBar>(bar).selectedIndex, 0);
+    expect(tester.widget<liquid.GlassTabBar>(bar).selectedIndex, 0);
     await tester.tap(find.text('Right'));
     await tester.pumpAndSettle();
     expect(tester.getCenter(bar).dx, greaterThan(tester.getCenter(search).dx));
@@ -286,17 +286,26 @@ void main() {
       await tester.tap(find.text(name).first);
       await tester.pumpAndSettle();
       await tester.tapAt(
-        tester.getCenter(find.byKey(ValueKey('nav-action-$index'))),
+        tester.getCenter(
+          find.bySemanticsLabel(
+            const [
+              'Search tabs',
+              'Add tab',
+              'Next tab',
+              'Reset settings',
+            ][index],
+          ),
+        ),
       );
       await tester.pumpAndSettle();
     }
 
     await action(1, 'Add');
-    expect(tester.widget<NeoTabBar>(bar).items.length, 3);
+    expect(tester.widget<liquid.GlassTabBar>(bar).items.length, 3);
     await action(2, 'Next');
-    expect(tester.widget<NeoTabBar>(bar).selectedIndex, 0);
+    expect(tester.widget<liquid.GlassTabBar>(bar).selectedIndex, 0);
     await action(3, 'Reset');
-    expect(find.byKey(const ValueKey('nav-action-3')), findsNothing);
+    expect(find.bySemanticsLabel('Reset settings'), findsNothing);
     for (final count in ["5", "2", "4", "3"]) {
       await tester.tap(find.text(count).first);
       await tester.pump();
@@ -304,11 +313,11 @@ void main() {
       expect(bar, findsOneWidget);
     }
     await tester.pumpAndSettle();
-    expect(tester.widget<NeoTabBar>(bar).items.length, 3);
+    expect(tester.widget<liquid.GlassTabBar>(bar).items.length, 3);
     await tester.pumpAndSettle();
     await tester.tap(find.text('5'));
     await tester.pumpAndSettle();
-    expect(tester.widget<NeoTabBar>(bar).items.length, 5);
+    expect(tester.widget<liquid.GlassTabBar>(bar).items.length, 5);
     await tester.tap(find.byType(NeoSwitch).last);
     await tester.pumpAndSettle();
     for (final pos in ['Right', 'Left', 'Center']) {
@@ -347,17 +356,20 @@ void main() {
     expect(tester.getCenter(bar).dx, greaterThan(center));
     await tester.tap(find.byType(NeoSwitch).first);
     await tester.pumpAndSettle();
-    expect(tester.widget<NeoTabBar>(bar).items.first.showLabel, isFalse);
+    expect(
+      tester.widget<liquid.GlassTabBar>(bar).items.first.showLabel,
+      isFalse,
+    );
     await tester.tap(find.text('Reset'));
     await tester.pumpAndSettle();
-    expect(tester.widget<NeoTabBar>(bar).items.length, 3);
+    expect(tester.widget<liquid.GlassTabBar>(bar).items.length, 3);
     expect(tester.getCenter(bar).dx, closeTo(center, 1));
     await tester.tap(find.text('Tab scaffold'));
     await tester.pumpAndSettle();
-    expect(tester.widget<NeoTabBar>(bar).selectedIndex, 2);
+    expect(tester.widget<liquid.GlassTabBar>(bar).selectedIndex, 2);
     await select(1);
     expect(find.text('Tap Day again to return'), findsNothing);
-    expect(tester.widget<NeoTabBar>(bar).glassColor, isNull);
+    expect(tester.widget<liquid.GlassTabBar>(bar).glassColor, isNull);
     expect(tester.takeException(), isNull);
   });
   testWidgets(
