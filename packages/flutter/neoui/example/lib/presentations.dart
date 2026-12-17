@@ -17,10 +17,6 @@ class _PresentationsState extends State<PresentationsPage> {
     'Desert',
     'Forest',
     'Glacier',
-    'Lantern',
-    'Meadow',
-    'Orchid',
-    'Skyline',
   ];
   final search = NeoSearchBarController();
   String query = '';
@@ -99,7 +95,7 @@ class _PresentationsState extends State<PresentationsPage> {
     final motion = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : const Duration(milliseconds: 220);
-    return NeoColorBackdrop(
+    return RepaintBoundary(
       child: Scaffold(
         appBar: AppBar(title: const Text('Search & alerts')),
         body: Center(
@@ -129,7 +125,9 @@ class _PresentationsState extends State<PresentationsPage> {
                           key: ValueKey(p),
                           shown: shown.contains(p),
                           duration: motion,
-                          child: ListTile(title: Text(p)),
+                          child: RepaintBoundary(
+                            child: ListTile(title: Text(p)),
+                          ),
                         ),
                       _Fold(
                         shown: shown.isEmpty,

@@ -1,6 +1,8 @@
 import 'package:liquidum/liquidum.dart' as liquid;
 import 'package:material_ui/material_ui.dart';
 
+import 'style.dart';
+
 /// A button of a [showNeoAlert] or [showNeoActionSheet]: plain values, so
 /// the same description carries over to any platform.
 @immutable
@@ -38,9 +40,14 @@ class NeoAlertField {
     this.placeholder,
     this.obscureText = false,
     this.keyboardType,
+    this.autofocus = false,
   });
 
   final TextEditingController? controller;
+
+  /// Whether the keyboard comes up as the alert opens. Off by default: it
+  /// comes up once the field is tapped.
+  final bool autofocus;
   final String? placeholder;
   final bool obscureText;
   final TextInputType? keyboardType;
@@ -69,8 +76,9 @@ NeoAlertAction? _back(
 /// buttons sit side by side; one, or more than two, stack. A finger can
 /// slide between buttons before letting go.
 ///
-/// Completes with the button chosen. With [fields], the first is focused
-/// and the alert keeps to the space the keyboard leaves.
+/// Completes with the button chosen. With [fields], the keyboard comes up
+/// when a field is tapped and the alert keeps to the space it leaves.
+/// Its text is in [NeoTheme]'s fonts.
 ///
 /// ```dart
 /// final choice = await showNeoAlert(
@@ -94,6 +102,7 @@ Future<NeoAlertAction?> showNeoAlert({
       ? const <NeoAlertAction>[NeoAlertAction.ok]
       : actions;
   final shown = <liquid.GlassAlertAction>[for (final a in given) _glass(a)];
+  final NeoFonts fonts = NeoTheme.of(context).fonts;
   final chosen = await liquid.showGlassAlert(
     context: context,
     title: title,
@@ -106,8 +115,11 @@ Future<NeoAlertAction?> showNeoAlert({
           placeholder: f.placeholder,
           obscureText: f.obscureText,
           keyboardType: f.keyboardType,
+          autofocus: f.autofocus,
         ),
     ],
+    fontFamily: fonts.family,
+    fontFamilyFallback: fonts.fallback,
   );
   return _back(chosen, shown, given);
 }
@@ -127,12 +139,15 @@ Future<NeoAlertAction?> showNeoActionSheet({
 }) async {
   assert(actions.isNotEmpty, 'An action sheet needs an action.');
   final shown = <liquid.GlassAlertAction>[for (final a in actions) _glass(a)];
+  final NeoFonts fonts = NeoTheme.of(context).fonts;
   final chosen = await liquid.showGlassActionSheet(
     context: context,
     title: title,
     message: message,
     actions: shown,
     source: source,
+    fontFamily: fonts.family,
+    fontFamilyFallback: fonts.fallback,
   );
   return _back(chosen, shown, actions);
 }

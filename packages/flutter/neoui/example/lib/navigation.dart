@@ -250,6 +250,11 @@ class _NavigationPageState extends State<NavigationPage> {
                     children: [
                       TextField(
                         autofocus: true,
+                        // iOS's cursor: 2pt, rounded, fading in and out.
+                        cursorWidth: 2,
+                        cursorHeight: 22,
+                        cursorRadius: const Radius.circular(1),
+                        cursorOpacityAnimates: true,
                         style: const TextStyle(
                           fontFamily: 'SFDisplay',
                           fontSize: 18,

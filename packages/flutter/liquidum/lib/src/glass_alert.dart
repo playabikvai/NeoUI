@@ -37,7 +37,13 @@ class GlassAlertTextField {
     this.placeholder,
     this.obscureText = false,
     this.keyboardType,
+    this.autofocus = true,
   });
+
+  /// Whether the first field takes the keyboard as the alert opens, as
+  /// UIKit's does. Off, the keyboard comes up only when the field is
+  /// tapped.
+  final bool autofocus;
 
   /// Holds the text; read it once the alert completes. The alert makes
   /// its own when null.
@@ -73,6 +79,8 @@ Future<GlassAlertAction?> showGlassAlert({
     GlassAlertAction(label: 'OK'),
   ],
   List<GlassAlertTextField> textFields = const <GlassAlertTextField>[],
+  String? fontFamily,
+  List<String>? fontFamilyFallback,
 }) {
   assert(actions.isNotEmpty, 'An alert needs an action.');
   final NavigatorState navigator = Navigator.of(context, rootNavigator: true);
@@ -83,6 +91,8 @@ Future<GlassAlertAction?> showGlassAlert({
       actions: actions,
       textFields: textFields,
       sheet: false,
+      fontFamily: fontFamily,
+      fontFamilyFallback: fontFamilyFallback,
       themes: InheritedTheme.capture(from: context, to: navigator.context),
     ),
   );
@@ -107,6 +117,8 @@ Future<GlassAlertAction?> showGlassActionSheet({
   String? message,
   required List<GlassAlertAction> actions,
   BuildContext? source,
+  String? fontFamily,
+  List<String>? fontFamilyFallback,
 }) {
   assert(actions.isNotEmpty, 'An action sheet needs an action.');
   final NavigatorState navigator = Navigator.of(context, rootNavigator: true);
@@ -117,6 +129,8 @@ Future<GlassAlertAction?> showGlassActionSheet({
       actions: actions,
       textFields: const <GlassAlertTextField>[],
       sheet: true,
+      fontFamily: fontFamily,
+      fontFamilyFallback: fontFamilyFallback,
       source: source == null ? null : _popoverSource(source, navigator),
       themes: InheritedTheme.capture(from: context, to: navigator.context),
     ),
@@ -157,6 +171,9 @@ abstract final class _AlertMetrics {
   static const Color lightFill = Color.fromRGBO(0, 0, 0, 0.12);
   static const Color darkFill = Color.fromRGBO(255, 255, 255, 0.108);
   static const double pressedFill = 0.4;
+  // The press eases in quickly and lets go more slowly, as UIKit's.
+  static const Duration pressIn = Duration(milliseconds: 90);
+  static const Duration pressOut = Duration(milliseconds: 260);
 
   // Text fields: 48pt rows with the actions' fill, 15pt in, 12pt below
   // the text, together one rounded box (24pt corners) with a 1pt line
@@ -238,7 +255,13 @@ class _GlassAlertRoute extends PopupRoute<GlassAlertAction> {
     required this.sheet,
     this.source,
     required this.themes,
+    this.fontFamily,
+    this.fontFamilyFallback,
   });
+
+  // The text's typeface; the app's when null.
+  final String? fontFamily;
+  final List<String>? fontFamilyFallback;
 
   final List<GlassAlertTextField> textFields;
 
@@ -320,6 +343,14 @@ class _GlassAlertState extends State<_GlassAlert>
 
   List<GlassAlertAction> _ordered = const <GlassAlertAction>[];
   bool _sideBySide = false;
+  // The text scale the actions were last arranged for: measuring their
+  // labels every frame of the motion cost the frame its time.
+  TextScaler? _arrangedFor;
+
+  TextStyle _font(TextStyle style) => style.copyWith(
+    fontFamily: widget.route.fontFamily,
+    fontFamilyFallback: widget.route.fontFamilyFallback,
+  );
 
   // The text fields' controllers (the alert's own where none is given).
   late final List<TextEditingController> _controllers = <TextEditingController>[
@@ -491,6 +522,10 @@ class _GlassAlertState extends State<_GlassAlert>
   // UIKit's order: two side by side with the cancel action first (left);
   // otherwise stacked with it last.
   void _arrange(TextScaler scaler) {
+    if (_arrangedFor == scaler) {
+      return;
+    }
+    _arrangedFor = scaler;
     final List<GlassAlertAction> actions = widget.route.actions;
     final GlassAlertAction? cancel = actions
         .where((GlassAlertAction a) => a.cancel)
@@ -522,7 +557,7 @@ class _GlassAlertState extends State<_GlassAlert>
       final TextPainter p = TextPainter(
         text: TextSpan(
           text: a.label,
-          style: _AlertMetrics.labelStyle(const Color(0xFF000000)),
+          style: _font(_AlertMetrics.labelStyle(const Color(0xFF000000))),
         ),
         textDirection: TextDirection.ltr,
         textScaler: scaler,
@@ -588,7 +623,7 @@ class _GlassAlertState extends State<_GlassAlert>
                 ? Text(
                     only,
                     textAlign: TextAlign.center,
-                    style: _AlertMetrics.soloStyle(titleColor),
+                    style: _font(_AlertMetrics.soloStyle(titleColor)),
                     textHeightBehavior: _AlertMetrics.lines,
                   )
                 : Column(
@@ -597,7 +632,7 @@ class _GlassAlertState extends State<_GlassAlert>
                     children: <Widget>[
                       Text(
                         title!,
-                        style: _AlertMetrics.titleStyle(titleColor),
+                        style: _font(_AlertMetrics.titleStyle(titleColor)),
                         textHeightBehavior: _AlertMetrics.lines,
                       ),
                       SizedBox(
@@ -607,11 +642,13 @@ class _GlassAlertState extends State<_GlassAlert>
                       ),
                       Text(
                         message!,
-                        style: _AlertMetrics.messageStyle(
-                          faded(
-                            dark
-                                ? _AlertMetrics.darkMessage
-                                : _AlertMetrics.lightMessage,
+                        style: _font(
+                          _AlertMetrics.messageStyle(
+                            faded(
+                              dark
+                                  ? _AlertMetrics.darkMessage
+                                  : _AlertMetrics.lightMessage,
+                            ),
                           ),
                         ),
                         textHeightBehavior: _AlertMetrics.lines,
@@ -630,16 +667,11 @@ class _GlassAlertState extends State<_GlassAlert>
         excludeSemantics: true,
         child: SizedBox(
           height: _AlertMetrics.actionHeight,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: faded(
-                fill.withValues(
-                  alpha: fill.a * (pressed ? _AlertMetrics.pressedFill : 1),
-                ),
-              ),
-              borderRadius: BorderRadius.circular(
-                _AlertMetrics.actionHeight / 2,
-              ),
+          child: _PressedFill(
+            pressed: pressed,
+            color: faded(fill),
+            pressedColor: faded(
+              fill.withValues(alpha: fill.a * _AlertMetrics.pressedFill),
             ),
             child: Center(
               child: Padding(
@@ -648,8 +680,10 @@ class _GlassAlertState extends State<_GlassAlert>
                   a.label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: _AlertMetrics.labelStyle(
-                    faded(a.destructive ? red : label),
+                  style: _font(
+                    _AlertMetrics.labelStyle(
+                      faded(a.destructive ? red : label),
+                    ),
                   ),
                 ),
               ),
@@ -742,18 +776,20 @@ class _GlassAlertState extends State<_GlassAlert>
               child: Center(
                 child: CupertinoTextField(
                   controller: _controllers[i],
-                  autofocus: first,
+                  autofocus: first && f.autofocus,
                   obscureText: f.obscureText,
                   keyboardType: f.keyboardType,
                   placeholder: f.placeholder,
-                  placeholderStyle: _AlertMetrics.fieldStyle(
-                    faded(
-                      dark
-                          ? _AlertMetrics.darkPlaceholder
-                          : _AlertMetrics.lightPlaceholder,
+                  placeholderStyle: _font(
+                    _AlertMetrics.fieldStyle(
+                      faded(
+                        dark
+                            ? _AlertMetrics.darkPlaceholder
+                            : _AlertMetrics.lightPlaceholder,
+                      ),
                     ),
                   ),
-                  style: _AlertMetrics.fieldStyle(faded(label)),
+                  style: _font(_AlertMetrics.fieldStyle(faded(label))),
                   cursorColor: _AlertMetrics.cursor,
                   cursorWidth: 2,
                   cursorHeight: 23,
@@ -899,4 +935,78 @@ class _GlassAlertState extends State<_GlassAlert>
       ],
     );
   }
+}
+
+/// An action's capsule: its fill eases to the pressed shade as a finger
+/// lands on it and back as it leaves, never jumping.
+class _PressedFill extends StatefulWidget {
+  const _PressedFill({
+    required this.pressed,
+    required this.color,
+    required this.pressedColor,
+    required this.child,
+  });
+
+  final bool pressed;
+  final Color color;
+  final Color pressedColor;
+  final Widget child;
+
+  @override
+  State<_PressedFill> createState() => _PressedFillState();
+}
+
+class _PressedFillState extends State<_PressedFill>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _press = AnimationController(
+    vsync: this,
+    duration: _AlertMetrics.pressIn,
+    reverseDuration: _AlertMetrics.pressOut,
+    value: widget.pressed ? 1 : 0,
+  );
+
+  @override
+  void didUpdateWidget(_PressedFill old) {
+    super.didUpdateWidget(old);
+    if (old.pressed != widget.pressed) {
+      widget.pressed ? _press.forward() : _press.reverse();
+    }
+  }
+
+  @override
+  void dispose() {
+    _press.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    painter: _CapsulePainter(_press, widget.color, widget.pressedColor),
+    child: widget.child,
+  );
+}
+
+class _CapsulePainter extends CustomPainter {
+  _CapsulePainter(this.press, this.color, this.pressedColor)
+    : super(repaint: press);
+
+  final Animation<double> press;
+  final Color color;
+  final Color pressedColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final double t = Curves.easeOut.transform(press.value);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Offset.zero & size,
+        Radius.circular(size.height / 2),
+      ),
+      Paint()..color = Color.lerp(color, pressedColor, t)!,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_CapsulePainter old) =>
+      old.color != color || old.pressedColor != pressedColor;
 }

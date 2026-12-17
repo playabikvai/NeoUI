@@ -97,7 +97,15 @@ class _GalleryState extends State<Gallery> with SingleTickerProviderStateMixin {
       child: _WarmUp(
         warm: NeoTheme(
           glassEnabled: glass,
-          child: NeoButtonSurface(child: NavigationPage(glass: glass)),
+          // The search page warms too, so its first opening is smooth.
+          child: NeoButtonSurface(
+            child: Stack(
+              children: [
+                const PresentationsPage(),
+                NavigationPage(glass: glass),
+              ],
+            ),
+          ),
         ),
         child: child!,
       ),
@@ -253,7 +261,8 @@ class _GalleryState extends State<Gallery> with SingleTickerProviderStateMixin {
                                         ),
                                         child:
                                             section == 'Navigation' ||
-                                                section == 'Buttons'
+                                                section == 'Buttons' ||
+                                                section == 'Search & alerts'
                                             ? _ExitFrame(
                                                 // A snapshot of the page
                                                 // on entry costs a frame;

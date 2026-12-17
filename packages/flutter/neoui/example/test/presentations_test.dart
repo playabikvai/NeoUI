@@ -20,7 +20,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(NeoSearchBar), findsOneWidget);
     expect(find.bySemanticsLabel('Close'), findsNothing);
-    await tester.tap(find.byType(TextField));
+    expect(find.byType(NeoMicGlyph), findsOneWidget);
+    await tester.tap(find.byType(EditableText));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     // Halfway in, the close circle is growing, not jumping.
@@ -28,7 +29,7 @@ void main() {
     await tester.pumpAndSettle();
     final end = tester.getSize(find.byType(liquid.Glass).first).width;
     expect(end, lessThan(mid));
-    await tester.enterText(find.byType(TextField), 'sun');
+    await tester.enterText(find.byType(EditableText), 'sun');
     await tester.pump(const Duration(milliseconds: 60));
     // Rows that don't match are folding, still on screen mid-way.
     expect(find.text('Harbor'), findsOneWidget);
@@ -42,9 +43,9 @@ void main() {
     expect(tester.getSize(find.text('Sunrise')).height, greaterThan(0));
     await tester.tap(find.bySemanticsLabel('Clear'));
     await tester.pumpAndSettle();
-    expect(find.byType(TextField), findsOneWidget);
+    expect(find.byType(EditableText), findsOneWidget);
     expect(
-      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      tester.widget<EditableText>(find.byType(EditableText)).controller.text,
       '',
     );
     await tester.tap(find.bySemanticsLabel('Close').last);

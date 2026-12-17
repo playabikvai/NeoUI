@@ -235,8 +235,12 @@ class _GlassShape {
     final double scale = rect.height > 0 ? moved.height / rect.height : 1;
     return _GlassShape(
       rect: moved,
-      radius: radius * scale,
-      bottomRadius: bottomRadius == null ? null : bottomRadius! * scale,
+      // Never past half the short side: glass stretched taller than it is
+      // wide (a press dragged up or down) stays a capsule, not a lemon.
+      radius: math.min(radius * scale, moved.shortestSide / 2),
+      bottomRadius: bottomRadius == null
+          ? null
+          : math.min(bottomRadius! * scale, moved.shortestSide / 2),
       height: height,
       amount: amount,
       joins: joins,
@@ -2423,12 +2427,21 @@ class _RenderGlassGroup extends RenderProxyBox {
       (glass.style == GlassStyle.clear ? clear : regular).add(
         _GlassShape(
           rect: rect,
-          radius: glass.cornerRadius * rect.height / glass.size.height,
+          // Scaled with the height, but never past half the short side:
+          // glass stretched taller than it is wide (a press dragged up or
+          // down) stays a capsule, not a lemon with pointed ends.
+          radius: math.min(
+            glass.cornerRadius * rect.height / glass.size.height,
+            rect.shortestSide / 2,
+          ),
           bottomRadius: glass.bottomRadius == null
               ? null
-              : math.min(glass.bottomRadius!, glass.size.shortestSide / 2) *
-                    rect.height /
-                    glass.size.height,
+              : math.min(
+                  math.min(glass.bottomRadius!, glass.size.shortestSide / 2) *
+                      rect.height /
+                      glass.size.height,
+                  rect.shortestSide / 2,
+                ),
           height: glass.size.shortestSide,
           amount: amount,
           joins: glass.visible,
