@@ -330,10 +330,23 @@ class _GlassEditMenuState extends State<GlassEditMenu>
       context,
       CupertinoLocalizations,
     );
-    if (l == null) {
-      return '';
+    if (l != null) {
+      return CupertinoTextSelectionToolbarButton.getButtonLabel(context, item);
     }
-    return CupertinoTextSelectionToolbarButton.getButtonLabel(context, item);
+    // No Cupertino localizations in the app (a MaterialApp or WidgetsApp
+    // without their delegate): UIKit's English labels, never a blank item.
+    return switch (item.type) {
+      ContextMenuButtonType.cut => 'Cut',
+      ContextMenuButtonType.copy => 'Copy',
+      ContextMenuButtonType.paste => 'Paste',
+      ContextMenuButtonType.selectAll => 'Select All',
+      ContextMenuButtonType.lookUp => 'Look Up',
+      ContextMenuButtonType.searchWeb => 'Search Web',
+      ContextMenuButtonType.share => 'Share...',
+      ContextMenuButtonType.liveTextInput => 'Scan Text',
+      ContextMenuButtonType.delete => 'Delete',
+      ContextMenuButtonType.custom => '',
+    };
   }
 
   static IconData? _icon(ContextMenuButtonType type) => switch (type) {

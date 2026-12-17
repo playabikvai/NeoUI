@@ -156,10 +156,12 @@ class _NeoSearchBarState extends State<NeoSearchBar>
   Widget build(BuildContext context) {
     final bool dark = Theme.of(context).brightness == Brightness.dark;
     final Color label = dark ? Colors.white : Colors.black;
-    // UIKit's placeholder over the glass, as Liquidum's search field.
+    // UIKit's toolbar search field (iOS 26.5), as Liquidum's: the
+    // magnifier in the label color with 2pt strokes, the placeholder,
+    // microphone and clear button a neutral gray.
     final Color secondary = dark
         ? const Color(0xC2EBEBF5)
-        : const Color(0xC23C3C43);
+        : const Color(0x8C000000);
     final NeoThemeData theme = NeoTheme.of(context);
     final TextStyle style = theme.fonts
         .apply(TextStyle(fontSize: 17, color: label, letterSpacing: -0.43))
@@ -171,7 +173,7 @@ class _NeoSearchBarState extends State<NeoSearchBar>
           width: 20.67,
           child: Center(
             child: IconTheme(
-              data: IconThemeData(color: secondary),
+              data: IconThemeData(color: label),
               child: const liquid.BarGlyph.field(size: 16.5, stroke: 2),
             ),
           ),
@@ -456,4 +458,17 @@ class _MicPainter extends CustomPainter {
   @override
   bool shouldRepaint(_MicPainter old) =>
       old.color != color || old.stroke != stroke;
+}
+
+/// NeoUI's edit menu, iOS 26's: the row of Cut, Copy, Paste, Select All
+/// (and the rest) on a capsule of glass, over a text selection. NeoUI's own
+/// fields use it already; give it to any other text field:
+///
+/// ```dart
+/// TextField(contextMenuBuilder: NeoEditMenu.builder)
+/// ```
+abstract final class NeoEditMenu {
+  /// A text field's `contextMenuBuilder`.
+  static Widget builder(BuildContext context, EditableTextState state) =>
+      liquid.GlassEditMenu.builder(context, state);
 }

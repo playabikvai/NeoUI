@@ -191,10 +191,15 @@ abstract final class _AlertMetrics {
   // The title and message (vibrant on UIKit's glass: as these over it).
   static const Color lightTitle = Color(0xFF000000);
   static const Color darkTitle = Color.fromRGBO(255, 255, 255, 0.95);
-  static const Color lightMessage = Color.fromRGBO(0, 0, 0, 0.548);
-  static const Color darkMessage = Color.fromRGBO(255, 255, 255, 0.6);
+  // The message in the label color, as iOS 26's alerts (not gray).
+  static const Color lightMessage = Color(0xFF000000);
+  static const Color darkMessage = Color.fromRGBO(255, 255, 255, 0.95);
   static const Color lightLabel = Color(0xFF000000);
   static const Color darkLabel = Color(0xFFFFFFFF);
+  // An alert's cancel action (iOS 26): a capsule of the system blue with
+  // its label in white, semibold; the others gray, regular.
+  static const Color lightBlue = Color(0xFF007AFE);
+  static const Color darkBlue = Color(0xFF0A84FF);
   static const Color lightRed = Color(0xFFFF383C);
   static const Color darkRed = Color(0xFFFF4245);
 
@@ -230,9 +235,12 @@ abstract final class _AlertMetrics {
     decoration: TextDecoration.none,
   );
 
-  static TextStyle labelStyle(Color color) => TextStyle(
+  static TextStyle labelStyle(
+    Color color, {
+    FontWeight weight = FontWeight.w400,
+  }) => TextStyle(
     fontSize: 17,
-    fontWeight: FontWeight.w500,
+    fontWeight: weight,
     letterSpacing: -0.43,
     color: color,
     decoration: TextDecoration.none,
@@ -333,6 +341,12 @@ class _GlassAlertState extends State<_GlassAlert>
   final ValueNotifier<_GlassArrow?> _arrow = ValueNotifier<_GlassArrow?>(null);
 
   bool _dismissing = false;
+  // Ticks once a frame while the alert moves: only the parts that move
+  // (its scale, the dim, the popover's place) rebuild, never its content.
+  final ValueNotifier<int> _frame = ValueNotifier<int>(0);
+  // The content as last built, and what it was built for.
+  Widget? _body;
+  Object? _bodyFor;
   // The dim's easing: its value when it started, and the time since.
   double _dimFrom = 0;
   double _dimTime = 0;
@@ -378,6 +392,7 @@ class _GlassAlertState extends State<_GlassAlert>
     _ticker.dispose();
     _presence.dispose();
     _arrow.dispose();
+    _frame.dispose();
     super.dispose();
   }
 
@@ -419,7 +434,7 @@ class _GlassAlertState extends State<_GlassAlert>
         _ticker.stop();
       }
     }
-    setState(() {});
+    _frame.value++;
   }
 
   void _wake() {
@@ -441,6 +456,7 @@ class _GlassAlertState extends State<_GlassAlert>
     _shown.target = 0;
     _pop?.hide();
     _wake();
+    setState(() {});
     if (!popped) {
       final NavigatorState? navigator = widget.route.navigator;
       if (navigator != null && widget.route.isActive) {
@@ -557,7 +573,12 @@ class _GlassAlertState extends State<_GlassAlert>
       final TextPainter p = TextPainter(
         text: TextSpan(
           text: a.label,
-          style: _font(_AlertMetrics.labelStyle(const Color(0xFF000000))),
+          style: _font(
+            _AlertMetrics.labelStyle(
+              const Color(0xFF000000),
+              weight: FontWeight.w600,
+            ),
+          ),
         ),
         textDirection: TextDirection.ltr,
         textScaler: scaler,
@@ -580,14 +601,6 @@ class _GlassAlertState extends State<_GlassAlert>
         MediaQuery.platformBrightnessOf(context) == Brightness.dark;
     _arrange(MediaQuery.textScalerOf(context));
     final _PopoverMotion? pop = _pop;
-    final double shown = pop?.shown ?? _shown.value.clamp(0.0, 1.0);
-    // Growing in only as it is shown; it fades away at its size.
-    final double scale = _dismissing
-        ? 1
-        : 1 + _AlertMetrics.grow * (1 - _shown.value);
-    final double dim =
-        (dark ? _AlertMetrics.darkDim : _AlertMetrics.dim) *
-        _dimValue.clamp(0.0, 1.0);
 
     final String? title = widget.route.title;
     final String? message = widget.route.message;
@@ -597,7 +610,9 @@ class _GlassAlertState extends State<_GlassAlert>
         : _AlertMetrics.lightLabel;
     final Color red = dark ? _AlertMetrics.darkRed : _AlertMetrics.lightRed;
 
-    Color faded(Color c) => c.withValues(alpha: c.a * shown);
+    // The content fades as one (a FadeTransition inside the glass, below),
+    // so no frame of the motion rebuilds or re-lays out its text.
+    Color faded(Color c) => c;
 
     final Color titleColor = faded(
       dark ? _AlertMetrics.darkTitle : _AlertMetrics.lightTitle,
@@ -660,6 +675,11 @@ class _GlassAlertState extends State<_GlassAlert>
     Widget capsule(int i) {
       final GlassAlertAction a = _ordered[i];
       final bool pressed = _highlighted == i;
+      // In an alert (not an action sheet), the cancel action stands out.
+      final bool prominent = a.cancel && pop == null && !widget.route.sheet;
+      final Color capsuleFill = prominent
+          ? (dark ? _AlertMetrics.darkBlue : _AlertMetrics.lightBlue)
+          : fill;
       return Semantics(
         button: true,
         label: a.label,
@@ -669,10 +689,12 @@ class _GlassAlertState extends State<_GlassAlert>
           height: _AlertMetrics.actionHeight,
           child: _PressedFill(
             pressed: pressed,
-            color: faded(fill),
-            pressedColor: faded(
-              fill.withValues(alpha: fill.a * _AlertMetrics.pressedFill),
-            ),
+            color: faded(capsuleFill),
+            pressedColor: prominent
+                ? Color.lerp(capsuleFill, const Color(0xFF000000), 0.18)!
+                : faded(
+                    fill.withValues(alpha: fill.a * _AlertMetrics.pressedFill),
+                  ),
             child: Center(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -682,7 +704,10 @@ class _GlassAlertState extends State<_GlassAlert>
                   overflow: TextOverflow.ellipsis,
                   style: _font(
                     _AlertMetrics.labelStyle(
-                      faded(a.destructive ? red : label),
+                      prominent
+                          ? const Color(0xFFFFFFFF)
+                          : faded(a.destructive ? red : label),
+                      weight: prominent ? FontWeight.w600 : FontWeight.w400,
                     ),
                   ),
                 ),
@@ -831,12 +856,17 @@ class _GlassAlertState extends State<_GlassAlert>
     );
     final double room =
         screen.height - padding.top - bottom - 2 * _AlertMetrics.actionInset;
-    final Widget alert = SizedBox(
-      width: pop != null
-          ? _PopoverMetrics.actionSheetWidth
-          : math.min(_AlertMetrics.width, screen.width - 2 * 16),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: math.max(0, room)),
+    final Object bodyFor = (
+      dark,
+      _highlighted,
+      _dismissing,
+      MediaQuery.textScalerOf(context),
+      screen.width,
+    );
+    if (_bodyFor != bodyFor || _body == null) {
+      _bodyFor = bodyFor;
+      _body = FadeTransition(
+        opacity: _presence,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -850,11 +880,36 @@ class _GlassAlertState extends State<_GlassAlert>
             ),
           ],
         ),
+      );
+    }
+    final Widget alert = SizedBox(
+      width: pop != null
+          ? _PopoverMetrics.actionSheetWidth
+          : math.min(_AlertMetrics.width, screen.width - 2 * 16),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: math.max(0, room)),
+        child: _body,
       ),
     );
+    final String? semanticsLabel = title ?? message;
+    final double devicePixelRatio = MediaQuery.devicePixelRatioOf(context);
 
     if (pop != null) {
       // From a source: a popover by it, with no dim.
+      final Widget glass = Semantics(
+        scopesRoute: true,
+        namesRoute: true,
+        explicitChildNodes: true,
+        label: semanticsLabel,
+        child: GlassPresence(
+          amount: _presence,
+          child: Glass._popover(
+            _arrow,
+            radius: _PopoverMetrics.radius,
+            child: alert,
+          ),
+        ),
+      );
       return Stack(
         children: <Widget>[
           Positioned.fill(
@@ -866,29 +921,21 @@ class _GlassAlertState extends State<_GlassAlert>
           Positioned.fill(
             child: IgnorePointer(
               ignoring: _dismissing,
-              child: _PopoverLayout(
-                source: widget.route.source!,
-                size: null,
-                insets: padding.copyWith(bottom: bottom),
-                arrow: _arrow,
-                scale: math.max(0, pop.scale.value),
-                travel: pop.travel.value,
-                shadow: pop.shown,
-                devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
-                child: Semantics(
-                  scopesRoute: true,
-                  namesRoute: true,
-                  explicitChildNodes: true,
-                  label: title ?? message,
-                  child: GlassPresence(
-                    amount: _presence,
-                    child: Glass._popover(
-                      _arrow,
-                      radius: _PopoverMetrics.radius,
-                      child: alert,
+              child: ValueListenableBuilder<int>(
+                valueListenable: _frame,
+                child: glass,
+                builder: (BuildContext context, _, Widget? glass) =>
+                    _PopoverLayout(
+                      source: widget.route.source!,
+                      size: null,
+                      insets: padding.copyWith(bottom: bottom),
+                      arrow: _arrow,
+                      scale: math.max(0, pop.scale.value),
+                      travel: pop.travel.value,
+                      shadow: pop.shown,
+                      devicePixelRatio: devicePixelRatio,
+                      child: glass,
                     ),
-                  ),
-                ),
               ),
             ),
           ),
@@ -896,13 +943,38 @@ class _GlassAlertState extends State<_GlassAlert>
       );
     }
 
+    final Widget glass = Semantics(
+      scopesRoute: true,
+      namesRoute: true,
+      explicitChildNodes: true,
+      label: semanticsLabel,
+      child: GlassPresence(
+        amount: _presence,
+        child: Glass._overlay(
+          radius: _AlertMetrics.radius,
+          interactive: true,
+          child: alert,
+        ),
+      ),
+    );
+    final double dimOf = dark ? _AlertMetrics.darkDim : _AlertMetrics.dim;
     return Stack(
       children: <Widget>[
         Positioned.fill(
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: widget.route.sheet ? _cancel : null,
-            child: ColoredBox(color: Color.fromRGBO(0, 0, 0, dim)),
+            child: ValueListenableBuilder<int>(
+              valueListenable: _frame,
+              builder: (BuildContext context, _, _) => ColoredBox(
+                color: Color.fromRGBO(
+                  0,
+                  0,
+                  0,
+                  dimOf * _dimValue.clamp(0.0, 1.0),
+                ),
+              ),
+            ),
           ),
         ),
         // The alert's place: the middle of the safe area.
@@ -912,22 +984,17 @@ class _GlassAlertState extends State<_GlassAlert>
           child: Center(
             child: IgnorePointer(
               ignoring: _dismissing,
-              child: Transform.scale(
-                scale: scale,
-                child: Semantics(
-                  scopesRoute: true,
-                  namesRoute: true,
-                  explicitChildNodes: true,
-                  label: title ?? message,
-                  child: GlassPresence(
-                    amount: _presence,
-                    child: Glass._overlay(
-                      radius: _AlertMetrics.radius,
-                      interactive: true,
-                      child: alert,
+              child: ValueListenableBuilder<int>(
+                valueListenable: _frame,
+                child: glass,
+                // Growing in only as it is shown; it fades away at its size.
+                builder: (BuildContext context, _, Widget? glass) =>
+                    Transform.scale(
+                      scale: _dismissing
+                          ? 1
+                          : 1 + _AlertMetrics.grow * (1 - _shown.value),
+                      child: glass,
                     ),
-                  ),
-                ),
               ),
             ),
           ),

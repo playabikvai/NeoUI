@@ -186,6 +186,7 @@ class _GalleryState extends State<Gallery> with SingleTickerProviderStateMixin {
                                 max: 48,
                                 value: scale,
                                 semanticLabel: 'Title size',
+                                color: const Color(0xFF007AFE),
                                 onChanged: (v) {
                                   restore.stop();
                                   size.value = v;
@@ -249,29 +250,55 @@ class _GalleryState extends State<Gallery> with SingleTickerProviderStateMixin {
                               onPressed: () => Navigator.of(context).push(
                                 PageRouteBuilder<void>(
                                   transitionDuration: const Duration(
-                                    milliseconds: 220,
+                                    milliseconds: 380,
                                   ),
                                   reverseTransitionDuration: const Duration(
-                                    milliseconds: 180,
+                                    milliseconds: 260,
                                   ),
+                                  // The page slides in a little and fades
+                                  // in. The motion waits out the page's
+                                  // first, heaviest frames (its glass is
+                                  // built then), so it is always seen.
                                   transitionsBuilder: (_, a, _, child) =>
-                                      FadeTransition(
-                                        opacity: a.drive(
-                                          CurveTween(curve: Curves.easeInOut),
+                                      SlideTransition(
+                                        position: a.drive(
+                                          Tween(
+                                            begin: const Offset(0.12, 0),
+                                            end: Offset.zero,
+                                          ).chain(
+                                            CurveTween(
+                                              curve: const Interval(
+                                                0.12,
+                                                1,
+                                                curve: Curves.easeOutCubic,
+                                              ),
+                                            ),
+                                          ),
                                         ),
-                                        child:
-                                            section == 'Navigation' ||
-                                                section == 'Buttons' ||
-                                                section == 'Search & alerts'
-                                            ? _ExitFrame(
-                                                // A snapshot of the page
-                                                // on entry costs a frame;
-                                                // its glass comes in after.
-                                                cacheEntry: false,
-                                                animation: a,
-                                                child: child,
-                                              )
-                                            : RepaintBoundary(child: child),
+                                        child: FadeTransition(
+                                          opacity: a.drive(
+                                            CurveTween(
+                                              curve: const Interval(
+                                                0.12,
+                                                0.8,
+                                                curve: Curves.easeOut,
+                                              ),
+                                            ),
+                                          ),
+                                          child:
+                                              section == 'Navigation' ||
+                                                  section == 'Buttons' ||
+                                                  section == 'Search & alerts'
+                                              ? _ExitFrame(
+                                                  // A snapshot of the page
+                                                  // on entry costs a frame;
+                                                  // its glass comes in after.
+                                                  cacheEntry: false,
+                                                  animation: a,
+                                                  child: child,
+                                                )
+                                              : RepaintBoundary(child: child),
+                                        ),
                                       ),
                                   pageBuilder: (_, _, _) => NeoTheme(
                                     glassEnabled: glass,

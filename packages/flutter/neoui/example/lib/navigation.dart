@@ -250,6 +250,7 @@ class _NavigationPageState extends State<NavigationPage> {
                     children: [
                       TextField(
                         autofocus: true,
+                        contextMenuBuilder: NeoEditMenu.builder,
                         // iOS's cursor: 2pt, rounded, fading in and out.
                         cursorWidth: 2,
                         cursorHeight: 22,

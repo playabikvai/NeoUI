@@ -2249,6 +2249,7 @@ class _SearchField extends StatelessWidget {
               color: secondary,
             ),
             textInputAction: TextInputAction.search,
+            contextMenuBuilder: GlassEditMenu.builder,
             onChanged: onChanged,
             onSubmitted: onSubmitted,
           ),

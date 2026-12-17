@@ -543,9 +543,13 @@ class NeoSlider extends StatelessWidget {
     this.semanticLabel,
     this.divisions,
     this.restoring = false,
+    this.color,
   }) : assert(divisions == null || divisions > 0),
        assert(min < max),
        assert(value >= min && value <= max);
+
+  /// The filled part of the track; NeoUI's amber when null.
+  final Color? color;
   final bool restoring;
   final int? divisions;
   final double value;
@@ -561,7 +565,7 @@ class NeoSlider extends StatelessWidget {
           child: GlassSlider(
             restoring: restoring,
             divisions: divisions,
-            tint: const Color(0xffffbf00),
+            tint: color ?? const Color(0xffffbf00),
             min: min,
             max: max,
             value: value,

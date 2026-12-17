@@ -12,6 +12,7 @@ import 'package:flutter/widgets.dart';
 
 import '../dynamic_type.dart';
 import '../frame_sampler.dart';
+import '../glass.dart' show GlassEditMenu;
 import '../glass_backdrop.dart';
 import '../screen_anchor.dart' show GlassPassLayer;
 import '../shader_program.dart';
@@ -893,6 +894,7 @@ class _SearchField extends StatelessWidget {
               placeholderStyle: TextStyle(fontSize: size, color: secondary),
               cursorColor: cursorColor,
               textInputAction: TextInputAction.search,
+              contextMenuBuilder: GlassEditMenu.builder,
               onChanged: onChanged,
               onSubmitted: onSubmitted,
             ),
