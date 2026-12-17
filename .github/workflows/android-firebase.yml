@@ -70,13 +70,15 @@ jobs:
           cp build/app/outputs/flutter-apk/app-release.apk "$apk"
           tag="v${version}"; title="NeoUI v${version}${label} (Android arm64)"
           notes="Android arm64 preview built from ${GITHUB_REF_NAME} at ${GITHUB_SHA::7}."
-          # A demo build carries the runner's temporary key: it goes out as a
-          # -build prerelease, to be signed with the stable demo key outside
-          # GitHub and published as v<version> (attach-signed-apk.yml), which
-          # then removes this one.
+          # A demo build carries the runner's temporary key, a new one every
+          # run. It is never published: an APK with that key installed on a
+          # phone blocks every later update (Android refuses an update signed
+          # with another key). It stays a workflow artifact only, is signed
+          # with the stable demo key outside GitHub, and only then published
+          # as v<version> (attach-signed-apk.yml).
           if [ "$NEOUI_DEMO" = true ]; then
-            tag="v${version}-build"; title="NeoUI v${version}${label} build (temporary key)"
-            notes="Unsigned-for-release build of ${GITHUB_SHA::7}; replaced by v${version} once signed."
+            echo "Demo build: kept as the NeoUI-arm64 artifact, not published."
+            exit 0
           fi
           gh release create "$tag" "$apk" \
             --repo "$GITHUB_REPOSITORY" \
