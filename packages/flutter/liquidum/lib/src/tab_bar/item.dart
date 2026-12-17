@@ -19,6 +19,7 @@ class GlassTabItem {
     this.selectedColor,
     this.unselectedColor,
     this.tintIcon = true,
+    this.id,
   });
 
   /// Drawn centered 24pt below the top of the bar, as UIKit centers a tab's
@@ -52,4 +53,10 @@ class GlassTabItem {
   /// their own, such as a profile photo: they are drawn as they are, as
   /// UIKit draws images in their original rendering mode.
   final bool tintIcon;
+
+  /// What tells this tab apart from the others, such as its label or a
+  /// route (NeoUI). The bar keys the tab's icon and label by it, so a tab
+  /// keeps its own icon state however the list is reordered, reversed or
+  /// grown. Without it, a tab is told apart by its label.
+  final Object? id;
 }

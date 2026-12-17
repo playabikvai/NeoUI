@@ -599,8 +599,17 @@ class _GlassTabBarState extends State<GlassTabBar>
       for (var slot = 0; slot < shownItems.length; slot++)
         shownItems[_rtl ? shownItems.length - 1 - slot : slot],
     ];
-    // The tab in a slot, for keying its children (NeoUI).
-    int tabOf(int slot) => _rtl ? items.length - 1 - slot : slot;
+    // What tells the tab in a slot apart, for keying its children (NeoUI):
+    // its id, else its label (with which of the tabs of that label it is).
+    // Not its place in the list, which changes when the list is reordered,
+    // reversed or grown, and would hand one tab's icon state to another.
+    final List<Object> ids = <Object>[];
+    final Map<String, int> seen = <String, int>{};
+    for (final GlassTabItem item in shownItems) {
+      final int n = seen[item.label] = (seen[item.label] ?? -1) + 1;
+      ids.add(item.id ?? (item.label, n));
+    }
+    Object tabOf(int slot) => ids[_rtl ? ids.length - 1 - slot : slot];
     _contentDark = _appearance.isDark;
     final bool contrast = MediaQuery.highContrastOf(context);
     final Color normal = _contentDark
@@ -708,7 +717,7 @@ class _GlassTabBarState extends State<GlassTabBar>
           // crossfades it from a wrong icon.
           for (var slot = 0; slot < items.length; slot++)
             ExcludeSemantics(
-              key: ValueKey<(int, int)>((0, tabOf(slot))),
+              key: ValueKey<(int, Object)>((0, tabOf(slot))),
               excluding: collapsed,
               child: Semantics(
                 button: true,
@@ -727,7 +736,7 @@ class _GlassTabBarState extends State<GlassTabBar>
           for (final TabLayer l in TabLayer.values.skip(1))
             for (var slot = 0; slot < items.length; slot++)
               KeyedSubtree(
-                key: ValueKey<(int, int)>((l.index, tabOf(slot))),
+                key: ValueKey<(int, Object)>((l.index, tabOf(slot))),
                 child: layer(items[slot], l),
               ),
           // The icons are centered in boxes as big as their glass, so that
@@ -2537,7 +2546,11 @@ class _RenderGlassTabBar extends RenderBox
               shapes.search.center.dy,
             )
           : shapes.search.center,
-      (_hasField ? 1 + (_fieldIconScale - 1) * open : 1) * _circlePresence,
+      // It swells with the circle while pressed (NeoUI), as the glass's
+      // content does in UIKit.
+      (_hasField ? 1 + (_fieldIconScale - 1) * open : 1) *
+          _circlePresence *
+          m.searchPress.value,
       _circlePresence,
       0,
       null,

@@ -327,6 +327,10 @@ class _NavigationPageState extends State<NavigationPage> {
       final entries = [
         for (final (i, item) in items.indexed)
           NeoTabItem(
+            // Told apart by its label, so reversing the list for a leading
+            // action button keeps every tab's own icon (no crossfade from
+            // the tab that held its place).
+            id: item.$1,
             label: item.$1,
             showLabel: labels,
             icon: Icon(alternate ? variants[i] : item.$2),

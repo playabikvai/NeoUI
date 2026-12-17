@@ -57,6 +57,62 @@ void main() {
     }
   });
 
+  testWidgets('reversing the tabs into RTL never crossfades another icon', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    const icons = [
+      (Icons.camera_alt, 'Photo'),
+      (Icons.videocam, 'Video'),
+      (Icons.mic, 'Audio'),
+      (Icons.star, 'Stars'),
+    ];
+    // The studio's leading action button: the list reversed, the bar in RTL.
+    Widget bar(bool leading) {
+      final items = [
+        for (final (icon, label) in icons)
+          liquid.GlassTabItem(icon: Icon(icon), label: label),
+      ];
+      return MaterialApp(
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: Directionality(
+              textDirection: leading ? TextDirection.rtl : TextDirection.ltr,
+              child: liquid.GlassTabBar(
+                selectedIndex: leading ? 3 : 0,
+                onSelected: (_) {},
+                search: const liquid.GlassTabItem(
+                  icon: Icon(Icons.search),
+                  label: 'Search',
+                ),
+                items: leading ? items.reversed.toList() : items,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    await tester.pumpWidget(bar(false));
+    await tester.pumpAndSettle();
+    final base = {
+      for (final (icon, _) in icons) icon: find.byIcon(icon).evaluate().length,
+    };
+    for (final leading in [true, false]) {
+      await tester.pumpWidget(bar(leading));
+      for (var f = 0; f < 20; f++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        for (final (icon, _) in icons) {
+          expect(find.byIcon(icon).evaluate().length, base[icon]);
+        }
+      }
+      await tester.pumpAndSettle();
+    }
+  });
+
   testWidgets('Navigation resets pages and separates the bar studio', (
     tester,
   ) async {
