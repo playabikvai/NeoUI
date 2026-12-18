@@ -1,7 +1,7 @@
 // Liquidum keeps its scroll-edge effect internal to its bars; NeoUI reuses
 // it as a stand-alone effect.
 // ignore_for_file: implementation_imports
-import 'package:liquidum/src/bars/scroll_edge.dart' as liquid;
+import 'engine/bars/scroll_edge.dart' as liquid;
 import 'package:material_ui/material_ui.dart';
 
 /// The edge a [NeoScrollEdgeEffect] covers.

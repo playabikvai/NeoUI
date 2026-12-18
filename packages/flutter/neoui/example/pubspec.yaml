@@ -4,8 +4,6 @@ publish_to: none
 environment:
   sdk: ^3.13.0
 dependencies:
-  liquidum:
-    path: ../../liquidum
   flutter:
     sdk: flutter
   neoui:

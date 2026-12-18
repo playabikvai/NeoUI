@@ -1,6 +1,6 @@
 // ignore_for_file: implementation_imports
 import 'package:flutter_test/flutter_test.dart';
-import 'package:liquidum/src/bars/scroll_edge.dart';
+import 'package:neoui/src/engine/bars/scroll_edge.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:neoui/neoui.dart';
 

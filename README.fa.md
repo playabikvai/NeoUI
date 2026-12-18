@@ -73,7 +73,7 @@
 
 ## منوها، برگه‌ها و نوارها (API فلاتر)
 
-این اجزا روی بستهٔ Liquidum که داخل مخزن قرار دارد ساخته شده‌اند: شیشه، چیدمان و فنرهای حرکتی آن که با iOS 26 سنجیده شده‌اند. API عمومی متعلق به خود NeoUI است (مقادیر ساده، enumها و callbackها) تا به پلتفرم‌های دیگر هم منتقل شود. هرجا جزء متن خودش را می‌کشد، فونت و رنگ تأکید از `NeoTheme` گرفته می‌شود.
+این اجزا روی موتور شیشهٔ خود NeoUI ساخته شده‌اند (برگرفته از Liquidum و درون بستهٔ `neoui`، پس برنامه‌ها فقط `package:neoui/neoui.dart` را import می‌کنند): شیشه، چیدمان و فنرهای حرکتی آن که با iOS 26 سنجیده شده‌اند. API عمومی متعلق به خود NeoUI است (مقادیر ساده، enumها و callbackها) تا به پلتفرم‌های دیگر هم منتقل شود. هرجا جزء متن خودش را می‌کشد، فونت و رنگ تأکید از `NeoTheme` گرفته می‌شود.
 
 ### NeoMenuItem
 
@@ -219,6 +219,8 @@ NeoTabBar(items: tabs, selectedIndex: i, onSelected: select, routeObserver: tabR
 برای پیشنهاد یک کنترل یا کتابخانه، [موضوع تازه‌ای در گیت‌هاب ثبت کنید](https://github.com/playabikvai/NeoUI/issues). می‌توانید فارسی یا انگلیسی بنویسید. پلتفرم هدف، یک نمونه از تعامل کاربر و رفتار مورد انتظار هنگام غیرفعال بودن جلوه‌های بصری را توضیح دهید.
 
 آیکون‌های <code>NeoIcon</code> از <a href="https://fontawesome.com">Font Awesome Free</a> نسخهٔ ۶٫۷٫۲ ساخت Fonticons, Inc. هستند و تحت مجوز <a href="https://fontawesome.com/license/free">CC BY 4.0</a> منتشر شده‌اند (فقط سبک‌های solid و regular، بدون آیکون برندها؛ متن کامل مجوز در <a href="LICENSES/FontAwesome-Free.txt">LICENSES/FontAwesome-Free.txt</a>).
+
+موتور شیشهٔ NeoUI برگرفته از <a href="https://github.com/mohamedalsamrai/liquidum">Liquidum</a> نسخهٔ ۱٫۱٫۰ ساخت Mohammed AL-Samarraie است و تحت مجوز MIT منتشر شده است (متن کامل مجوز در <a href="LICENSES/Liquidum-MIT.txt">LICENSES/Liquidum-MIT.txt</a>).
 
 پروژهٔ NeoUI مستقل است. کد اصلی پروژه تحت [مجوز MIT](LICENSE) منتشر می‌شود. مجوزها و اعلان‌های حقوقی آثار دیگران به قوت خود باقی می‌مانند.
 

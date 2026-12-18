@@ -71,7 +71,7 @@ Names are provisional. Platform availability will be documented after testing.
 
 ## Menus, sheets & bars (Flutter API)
 
-These components are built on the vendored Liquidum package: its glass, layout and springs, measured against iOS 26. The public API is NeoUI's own (plain values, enums and callbacks), so it carries over to other platforms. Fonts and the accent come from `NeoTheme` where the component draws text of its own.
+These components are built on NeoUI's own glass engine (adapted from Liquidum and bundled inside `neoui`, so apps import only `package:neoui/neoui.dart`): its glass, layout and springs, measured against iOS 26. The public API is NeoUI's own (plain values, enums and callbacks), so it carries over to other platforms. Fonts and the accent come from `NeoTheme` where the component draws text of its own.
 
 ### NeoMenuItem
 
@@ -214,5 +214,7 @@ The proposed architecture shares design values and behavior specifications. Each
 [Open an issue](https://github.com/playabikvai/NeoUI/issues) in English or Persian to suggest a component or library. Include the target platform, a concrete interaction and how it should behave when visual effects are disabled.
 
 `NeoIcon` icons are [Font Awesome Free](https://fontawesome.com) 6.7.2 by Fonticons, Inc., licensed under [CC BY 4.0](https://fontawesome.com/license/free) (solid and regular styles only, no brand icons; full notice in [LICENSES/FontAwesome-Free.txt](LICENSES/FontAwesome-Free.txt)).
+
+NeoUI's glass engine is adapted from [Liquidum](https://github.com/mohamedalsamrai/liquidum) 1.1.0 by Mohammed AL-Samarraie, licensed under the MIT License (full notice in [LICENSES/Liquidum-MIT.txt](LICENSES/Liquidum-MIT.txt)).
 
 NeoUI is an independent project. Original code is covered by the [MIT License](LICENSE). Third-party work retains its own licenses and notices.

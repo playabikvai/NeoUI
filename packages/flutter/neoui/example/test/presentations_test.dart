@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:liquidum/liquidum.dart' as liquid;
+import 'package:neoui/src/engine/liquidum.dart' as liquid;
 import 'package:material_ui/material_ui.dart';
 import 'package:neoui/neoui.dart';
 import 'package:neoui_gallery/presentations.dart';

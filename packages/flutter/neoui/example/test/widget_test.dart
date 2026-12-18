@@ -1,4 +1,4 @@
-import 'package:liquidum/liquidum.dart' as liquid;
+import 'package:neoui/src/engine/liquidum.dart' as liquid;
 
 import "package:neoui/src/moving_lens.dart";
 import 'package:flutter_test/flutter_test.dart';

@@ -1,4 +1,4 @@
-import 'package:liquidum/liquidum.dart' as liquid;
+import 'engine/liquidum.dart' as liquid;
 import 'package:material_ui/material_ui.dart';
 
 import 'accessibility.dart';
