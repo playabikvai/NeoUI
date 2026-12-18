@@ -934,9 +934,15 @@ class _GlassMenuOverlayState extends State<_GlassMenuOverlay>
     return Stack(
       children: <Widget>[
         Positioned.fill(
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          // Screen readers name it (as Flutter's modal barrier).
+          child: Semantics(
+            label: 'Dismiss',
             onTap: close,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              excludeFromSemantics: true,
+              onTap: close,
+            ),
           ),
         ),
         GlassGroup(
@@ -1071,16 +1077,21 @@ class _GlassMenuOverlayState extends State<_GlassMenuOverlay>
     final double q = _sub == null ? 0 : _subSpring.value;
     final List<Widget> children = <Widget>[
       Positioned.fill(
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
+        child: Semantics(
+          label: 'Dismiss',
           onTap: close,
-          child: dim > 0.001
-              ? ColoredBox(
-                  color: _ContextMetrics.dim.withValues(
-                    alpha: _ContextMetrics.dim.a * dim,
-                  ),
-                )
-              : null,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            excludeFromSemantics: true,
+            onTap: close,
+            child: dim > 0.001
+                ? ColoredBox(
+                    color: _ContextMetrics.dim.withValues(
+                      alpha: _ContextMetrics.dim.a * dim,
+                    ),
+                  )
+                : null,
+          ),
         ),
       ),
     ];

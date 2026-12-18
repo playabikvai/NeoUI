@@ -349,7 +349,7 @@ class _MenusState extends State<MenusPage> {
                                   horizontal: 16,
                                 ),
                                 child: Align(
-                                  alignment: Alignment.centerLeft,
+                                  alignment: AlignmentDirectional.centerStart,
                                   child: Text('Photo ${i + 1}'),
                                 ),
                               ),
@@ -366,8 +366,8 @@ class _MenusState extends State<MenusPage> {
                             extent: 0,
                             backgroundColor: scheme.surface,
                           ),
-                          const Positioned(
-                            left: 16,
+                          const PositionedDirectional(
+                            start: 16,
                             top: 14,
                             child: Text(
                               'Library',
@@ -416,6 +416,73 @@ class ToolbarDemoPage extends StatefulWidget {
 class _ToolbarDemoState extends State<ToolbarDemoPage> {
   int notes = 24;
   bool grid = false;
+  // The list and the grid each animate a note in or out; the menu's
+  // "View as" cross-fades between them.
+  // A fresh key each time a view comes in: switching back while the old one
+  // is still fading out would otherwise put one GlobalKey in the tree twice.
+  var _list = GlobalKey<AnimatedListState>();
+  var _grid = GlobalKey<AnimatedGridState>();
+
+  Duration get _motion => MediaQuery.disableAnimationsOf(context)
+      ? Duration.zero
+      : const Duration(milliseconds: 260);
+
+  void _add() {
+    setState(() => notes++);
+    _list.currentState?.insertItem(notes - 1, duration: _motion);
+    _grid.currentState?.insertItem(notes - 1, duration: _motion);
+  }
+
+  void _delete() {
+    if (notes == 0) return;
+    setState(() => notes--);
+    final gone = notes;
+    _list.currentState?.removeItem(
+      gone,
+      (context, a) => _gone(a, _row(context, gone)),
+      duration: _motion,
+    );
+    _grid.currentState?.removeItem(
+      gone,
+      (context, a) => _gone(a, _card(context, gone)),
+      duration: _motion,
+    );
+  }
+
+  Widget _gone(Animation<double> a, Widget child) => FadeTransition(
+    opacity: a,
+    child: SizeTransition(sizeFactor: a, child: child),
+  );
+
+  Widget _row(BuildContext context, int i) => Padding(
+    key: ValueKey(i),
+    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Note ${i + 1}', style: Theme.of(context).textTheme.bodyLarge),
+        Text(
+          'Scrolls under the glass bars',
+          style: Theme.of(context).textTheme.bodyMedium
+              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ),
+      ],
+    ),
+  );
+
+  Widget _card(BuildContext context, int i) => DecoratedBox(
+    key: ValueKey(i),
+    decoration: BoxDecoration(
+      color: Theme.of(context).colorScheme.surface,
+      borderRadius: BorderRadius.circular(16),
+    ),
+    child: Center(
+      child: Text(
+        'Note ${i + 1}',
+        style: Theme.of(context).textTheme.bodyLarge,
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) => NeoToolbar(
@@ -429,7 +496,14 @@ class _ToolbarDemoState extends State<ToolbarDemoPage> {
         menu: [
           NeoMenuItem(
             label: grid ? 'View as list' : 'View as grid',
-            onPressed: () => setState(() => grid = !grid),
+            onPressed: () => setState(() {
+              grid = !grid;
+              if (grid) {
+                _grid = GlobalKey<AnimatedGridState>();
+              } else {
+                _list = GlobalKey<AnimatedListState>();
+              }
+            }),
           ),
           NeoMenuItem(
             label: 'Select all',
@@ -443,33 +517,31 @@ class _ToolbarDemoState extends State<ToolbarDemoPage> {
       NeoBarItem(
         icon: Icons.delete_outline,
         semanticLabel: 'Delete',
-        onPressed: notes > 0 ? () => setState(() => notes--) : null,
+        onPressed: notes > 0 ? _delete : null,
       ),
       const NeoBarItem.space(),
-      NeoBarItem(
-        label: 'New note',
-        prominent: true,
-        onPressed: () => setState(() => notes++),
-      ),
+      NeoBarItem(label: 'New note', prominent: true, onPressed: _add),
     ],
-    child: ListView.builder(
-      itemCount: notes,
-      itemBuilder: (context, i) => Padding(
-        key: ValueKey(i),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Note ${i + 1}', style: Theme.of(context).textTheme.bodyLarge),
-            Text(
-              'Scrolls under the glass bars',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+    child: AnimatedSwitcher(
+      duration: _motion,
+      child: grid
+          ? AnimatedGrid(
+              key: _grid,
+              padding: const EdgeInsets.all(16),
+              initialItemCount: notes,
+              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: 160,
+                mainAxisSpacing: 12,
+                crossAxisSpacing: 12,
               ),
+              itemBuilder: (context, i, a) =>
+                  ScaleTransition(scale: a, child: _card(context, i)),
+            )
+          : AnimatedList(
+              key: _list,
+              initialItemCount: notes,
+              itemBuilder: (context, i, a) => _gone(a, _row(context, i)),
             ),
-          ],
-        ),
-      ),
     ),
   );
 }

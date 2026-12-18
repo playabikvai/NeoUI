@@ -148,6 +148,30 @@ Widget neoFontScope(BuildContext context, Widget child) {
   );
 }
 
+/// [child] with a whole default text style: the theme's body text in the
+/// label color for [brightness] (the theme's by default), undecorated and in
+/// the [NeoTheme]'s fonts. For content NeoUI shows in its own routes and
+/// overlays (sheets, popovers), where no Material gives one and Flutter's
+/// fallback (large, red, underlined) would show instead.
+Widget neoContentScope(
+  BuildContext context,
+  Widget child, {
+  Brightness? brightness,
+}) {
+  final ThemeData theme = Theme.of(context);
+  final bool dark = (brightness ?? theme.brightness) == Brightness.dark;
+  final Color label = dark ? const Color(0xFFFFFFFF) : const Color(0xFF000000);
+  final TextStyle body = (theme.textTheme.bodyLarge ?? const TextStyle())
+      .copyWith(color: label, decoration: TextDecoration.none);
+  return IconTheme.merge(
+    data: IconThemeData(color: label),
+    child: DefaultTextStyle(
+      style: NeoTheme.of(context).fonts.apply(body),
+      child: child,
+    ),
+  );
+}
+
 /// Label color on NeoUI's glass: black in light mode, white in dark.
 Color neoLabel(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark

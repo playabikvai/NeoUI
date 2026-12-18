@@ -548,6 +548,9 @@ class _GlassModeFade extends StatelessWidget {
 bool _glass(BuildContext context) =>
     glass.LiquidGlassTheme.of(context).supportLiquidGlassOnAndroid;
 
+// Glass off on iOS and macOS: the system's own controls. Elsewhere the
+// controls stay NeoUI's, which draw without glass themselves (see
+// NeoTheme.glassEnabled): this bridge is never used on Android.
 // The legacy controls cannot see material_ui's Material or Theme.
 Widget _bridge(BuildContext context, Widget child) => legacy.Theme(
   data: legacy.ThemeData(
@@ -587,7 +590,7 @@ class NeoSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _GlassModeFade(
-    builder: (context) => _glass(context)
+    builder: (context) => _glass(context) || !_apple
         ? Semantics(
             label: semanticLabel,
             child: GlassToggle(
@@ -653,7 +656,7 @@ class NeoSlider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _GlassModeFade(
-    builder: (context) => _glass(context)
+    builder: (context) => _glass(context) || !_apple
         ? Semantics(
             label: semanticLabel,
             child: GlassSlider(
@@ -710,7 +713,7 @@ class NeoSegmentedControl extends StatelessWidget {
   }
 
   Widget _segments(BuildContext context) {
-    if (_glass(context)) {
+    if (_glass(context) || !_apple) {
       return GlassSegmentedControl<int>(
         segments: [
           for (var i = 0; i < labels.length; i++)

@@ -105,10 +105,17 @@ class _NavExtrasState extends State<NavExtrasPage> {
                           duration: MediaQuery.disableAnimationsOf(context)
                               ? Duration.zero
                               : const Duration(milliseconds: 260),
+                          // In from the leading edge, where the bar sits.
                           transitionBuilder: (child, a) => SlideTransition(
                             position: a.drive(
                               Tween(
-                                begin: const Offset(-1.2, 0),
+                                begin: Offset(
+                                  Directionality.of(context) ==
+                                          TextDirection.rtl
+                                      ? 1.2
+                                      : -1.2,
+                                  0,
+                                ),
                                 end: Offset.zero,
                               ).chain(CurveTween(curve: Curves.easeOutCubic)),
                             ),

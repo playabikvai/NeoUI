@@ -20,7 +20,12 @@ Future<void> main() async {
 }
 
 class Gallery extends StatefulWidget {
-  const Gallery({super.key});
+  const Gallery({super.key, this.textDirection});
+
+  /// The app's text direction; null follows the locale. Set to
+  /// [TextDirection.rtl] to see the gallery as a right-to-left (Persian or
+  /// Arabic) app.
+  final TextDirection? textDirection;
   @override
   State<Gallery> createState() => _GalleryState();
 }
@@ -80,18 +85,21 @@ class _GalleryState extends State<Gallery> with SingleTickerProviderStateMixin {
     // the app starts, so that its first opening does not stall on building
     // it and preparing its glass for the GPU.
     // The gallery's fonts, set once for every NeoUI component.
-    builder: (context, child) => NeoTheme(
-      glassEnabled: glass,
-      fonts: galleryFonts,
-      child: _WarmUp(
-        // The search page warms too, so its first opening is smooth.
-        warm: Stack(
-          children: [
-            const PresentationsPage(),
-            NavigationPage(glass: glass),
-          ],
+    builder: (context, child) => Directionality(
+      textDirection: widget.textDirection ?? Directionality.of(context),
+      child: NeoTheme(
+        glassEnabled: glass,
+        fonts: galleryFonts,
+        child: _WarmUp(
+          // The search page warms too, so its first opening is smooth.
+          warm: Stack(
+            children: [
+              const PresentationsPage(),
+              NavigationPage(glass: glass),
+            ],
+          ),
+          child: child!,
         ),
-        child: child!,
       ),
     ),
     home: Scaffold(

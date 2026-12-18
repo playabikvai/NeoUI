@@ -3,6 +3,9 @@ import 'package:adaptive_liquid_glass/adaptive_liquid_glass.dart'
 import 'package:neoui/src/segments.dart' show GlassSegmentedControl;
 import 'package:material_ui/material_ui.dart';
 import 'package:neoui/neoui.dart';
+
+import 'resize.dart';
+
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 
 class NavigationPage extends StatefulWidget {
@@ -192,10 +195,8 @@ class _NavigationPageState extends State<NavigationPage> {
             ),
             // Liquidum sizes the bar as UIKit does, so Position can only
             // move a bar narrower than the screen.
-            AnimatedSize(
-              duration: MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : const Duration(milliseconds: 220),
+            GalleryResize(
+              duration: const Duration(milliseconds: 220),
               curve: Curves.easeInOutCubic,
               alignment: Alignment.topCenter,
               child: switch ((showAction, count)) {

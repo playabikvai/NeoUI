@@ -1,7 +1,7 @@
 import 'package:adaptive_liquid_glass/adaptive_liquid_glass.dart' as glass;
 import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart'
-    show ColorScheme, Colors, ThemeData;
+    show ColorScheme, Colors, Theme, ThemeData;
 
 /// NeoUI's typefaces. Leave a family out and the app's own font is used.
 /// The values are plain family names, so the same choice carries over to
@@ -149,7 +149,7 @@ class NeoTheme extends StatelessWidget {
   Widget build(BuildContext context) {
     final outer = of(context);
     final enabled = glassEnabled ?? outer.glassEnabled;
-    return _NeoScope(
+    final Widget scope = _NeoScope(
       data: NeoThemeData(
         glassEnabled: enabled,
         colors: outer.colors.merge(colors),
@@ -164,6 +164,27 @@ class NeoTheme extends StatelessWidget {
         ),
         child: child,
       ),
+    );
+    // The glass reads light or dark from the platform's brightness; below
+    // a NeoTheme it follows the app theme instead, so that an app shown
+    // dark on a phone set to light (or light on one set to dark) gets
+    // dark (or light) glass, menus, alerts and pickers.
+    // Only the outermost NeoTheme does it, so that the many nested ones
+    // (each switch and slider has one) don't rebuild with every change of
+    // the MediaQuery, such as the keyboard's inset as it slides.
+    if (context.getInheritedWidgetOfExactType<_NeoScope>() != null) {
+      return scope;
+    }
+    final MediaQueryData? media = MediaQuery.maybeOf(context);
+    if (media == null ||
+        context.findAncestorWidgetOfExactType<Theme>() == null) {
+      return scope;
+    }
+    // Always wrapped (even when they agree), so that a change of theme
+    // never changes the tree's shape and remounts the app below.
+    return MediaQuery(
+      data: media.copyWith(platformBrightness: Theme.of(context).brightness),
+      child: scope,
     );
   }
 }

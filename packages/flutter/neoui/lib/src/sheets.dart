@@ -1,6 +1,8 @@
 import 'engine/liquidum.dart' as liquid;
+
 import 'package:material_ui/material_ui.dart';
 
+import 'accessibility.dart' show neoContentScope;
 import 'style.dart';
 
 /// A height a NeoUI sheet rests at, as UIKit's sheet detents.
@@ -67,15 +69,16 @@ Future<T?> showNeoBottomSheet<T>({
   Brightness? brightness,
 }) {
   assert(detents.isNotEmpty, 'A sheet needs a detent.');
-  final fonts = NeoTheme.of(context).fonts;
+  final Brightness shade = brightness ?? Theme.of(context).brightness;
   return liquid.showGlassSheet<T>(
     context: context,
-    brightness: brightness ?? Theme.of(context).brightness,
+    brightness: shade,
     detents: [for (final d in detents) d._glass],
     builder: (c) {
-      final Widget content = DefaultTextStyle.merge(
-        style: fonts.apply(const TextStyle()),
-        child: Builder(builder: builder),
+      final Widget content = neoContentScope(
+        c,
+        Builder(builder: builder),
+        brightness: shade,
       );
       if (!showGrabber) return content;
       return Stack(

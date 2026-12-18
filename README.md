@@ -190,6 +190,10 @@ Menus, the date picker and the toolbar's bars now draw their labels in `NeoTheme
 
 Defaults live in the package: `NeoButton`, `NeoSwitch`, `NeoSlider`, `NeoSegmentedControl`, `NeoStepper`, `NeoTabBar` and the rest look and move as in the gallery with no styling. `NeoTheme.appTheme(brightness, fonts:, colors:)` gives the app theme they are designed on (iOS system blue, grouped background, surfaces); the accent defaults to iOS system blue (`NeoColors.accentFor`), buttons and segmented controls draw in `NeoTheme`'s fonts, switches, sliders and segmented controls cross-fade when glass is turned on or off, and a nested `NeoTheme` keeps the outer one's glass setting unless it sets `glassEnabled`. Everything stays overridable per theme or per widget.
 
+Light or dark follows the app, not only the phone: below the outermost `NeoTheme`, the glass, menus, alerts, sheets and pickers take their brightness from the app's `Theme` (`MaterialApp.theme`/`darkTheme`/`themeMode`), so an app shown dark on a phone set to light gets dark glass, and the other way round. Switching it only rebuilds; the app is not remounted and keeps its navigation stack.
+
+On Android, `NeoSwitch`, `NeoSlider` and `NeoSegmentedControl` are always NeoUI's own controls, drawn with glass or without it as `NeoTheme.glassEnabled` says; the system controls (through cupertino_native_better) are used only on iOS and macOS when glass is off.
+
 ## First milestone proposal
 
 Start with a small Flutter gallery on Android. A single screen should make it easy to compare the same controls under different rendering conditions.

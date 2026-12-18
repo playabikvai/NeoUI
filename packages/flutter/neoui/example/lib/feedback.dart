@@ -284,7 +284,13 @@ class _FeedbackState extends State<FeedbackPage> {
                         onAccessoryTap: () =>
                             setState(() => playing = !playing),
                         expandedChild: Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 18, 64, 16),
+                          // Room for the accessory at the trailing corner.
+                          padding: const EdgeInsetsDirectional.fromSTEB(
+                            20,
+                            18,
+                            64,
+                            16,
+                          ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [

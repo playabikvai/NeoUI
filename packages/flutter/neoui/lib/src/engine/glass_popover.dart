@@ -744,9 +744,14 @@ class _GlassPopoverState<T> extends State<_GlassPopover<T>>
       children: <Widget>[
         // No dim: a tap outside the popover dismisses it.
         Positioned.fill(
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          child: Semantics(
+            label: 'Dismiss',
             onTap: _dismiss,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              excludeFromSemantics: true,
+              onTap: _dismiss,
+            ),
           ),
         ),
         Positioned.fill(

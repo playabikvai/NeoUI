@@ -1,7 +1,8 @@
 import 'engine/liquidum.dart' as liquid;
+
 import 'package:material_ui/material_ui.dart';
 
-import 'accessibility.dart' show neoFontScope;
+import 'accessibility.dart' show neoContentScope, neoFontScope;
 
 import '../neoui.dart' show NeoButtonSize;
 import 'style.dart';
@@ -256,14 +257,10 @@ Future<T?> showNeoPopover<T>({
   required WidgetBuilder builder,
   Size? size,
 }) {
-  final fonts = NeoTheme.of(context).fonts;
   return liquid.showGlassPopover<T>(
     context: context,
     size: size,
-    builder: (c) => DefaultTextStyle.merge(
-      style: fonts.apply(const TextStyle()),
-      child: Builder(builder: builder),
-    ),
+    builder: (c) => neoContentScope(c, Builder(builder: builder)),
   );
 }
 

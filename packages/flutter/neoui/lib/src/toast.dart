@@ -75,9 +75,9 @@ Future<void> showNeoToast(
       onAction: onAction,
     ),
     duration,
-    // The toast keeps the theme of the place it was shown from.
-    (Widget child) =>
-        InheritedTheme.captureAll(context, child, to: overlay.context),
+    // The toast keeps the theme of the place it was shown from, taken now:
+    // a queued toast may show after that place has gone.
+    InheritedTheme.capture(from: context, to: overlay.context).wrap,
   );
   _ToastQueue.of(overlay).add(request);
   return request.done.future;
@@ -147,8 +147,7 @@ class _ToastHost extends StatefulWidget {
   State<_ToastHost> createState() => _ToastHostState();
 }
 
-class _ToastHostState extends State<_ToastHost>
-    with SingleTickerProviderStateMixin {
+class _ToastHostState extends State<_ToastHost> with TickerProviderStateMixin {
   late final AnimationController _shown = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 520),
@@ -156,6 +155,12 @@ class _ToastHostState extends State<_ToastHost>
   );
   // How far a finger has pulled the toast (points; negative is up).
   final ValueNotifier<double> _drag = ValueNotifier<double>(0);
+  // Springs a let-go toast back to where it rests.
+  AnimationController? _back;
+  late final CurvedAnimation _fade = CurvedAnimation(
+    parent: _shown,
+    curve: Curves.easeOut,
+  );
   Timer? _timer;
   bool _visible = false;
   bool _leaving = false;
@@ -201,6 +206,8 @@ class _ToastHostState extends State<_ToastHost>
   void _dragUpdate(DragUpdateDetails d) {
     if (_leaving) return;
     _timer?.cancel();
+    // A finger on the toast again takes it from the spring.
+    _back?.stop();
     final double next = _drag.value + d.delta.dy;
     // Up follows the finger; down only gives a little.
     _drag.value = next < 0 ? next : next * .25;
@@ -215,24 +222,22 @@ class _ToastHostState extends State<_ToastHost>
     }
     // Spring back where it rests, then wait out its time again.
     final double from = _drag.value;
-    final back = AnimationController(
-      vsync: this,
-      duration: NeoAccessibility.of(context)
-          .motion(const Duration(milliseconds: 260)),
-    );
-    back.addListener(
-      () =>
-          _drag.value = from * (1 - Curves.easeOutCubic.transform(back.value)),
-    );
-    back.forward().whenComplete(() {
-      back.dispose();
-      _arm();
-    });
+    final AnimationController back = _back ??= AnimationController(vsync: this)
+      ..addListener(() => _drag.value = _springFrom * (1 - _springT));
+    _springFrom = from;
+    back.duration = NeoAccessibility.of(context)
+        .motion(const Duration(milliseconds: 260));
+    back.forward(from: 0).whenComplete(_arm);
   }
+
+  double _springFrom = 0;
+  double get _springT => Curves.easeOutCubic.transform(_back!.value);
 
   @override
   void dispose() {
     _timer?.cancel();
+    _back?.dispose();
+    _fade.dispose();
     _shown.dispose();
     _drag.dispose();
     super.dispose();
@@ -258,7 +263,7 @@ class _ToastHostState extends State<_ToastHost>
                 dismiss();
               },
         visible: _visible,
-        fade: _shown,
+        fade: _fade,
       ),
     );
     // Fills the overlay but takes touches only on the toast itself.
@@ -383,10 +388,7 @@ class _ToastBody extends StatelessWidget {
     );
     if (fade != null) {
       // Only the content fades; the glass materializes on its own.
-      content = FadeTransition(
-        opacity: CurvedAnimation(parent: fade!, curve: Curves.easeOut),
-        child: content,
-      );
+      content = FadeTransition(opacity: fade!, child: content);
     }
     return Semantics(
       liveRegion: true,

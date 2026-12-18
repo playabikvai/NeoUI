@@ -1,7 +1,9 @@
 import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/physics.dart';
+
 import 'engine/liquidum.dart' as liquid;
+
 import 'package:material_ui/material_ui.dart';
 
 import 'accessibility.dart';
@@ -194,6 +196,11 @@ class _NeoFloatingIslandState extends State<NeoFloatingIsland>
                 final double accLeft1 = left1 + ew - ch - 6;
                 final double accLeft = lerpDouble(accLeft0, accLeft1, c)!;
                 final double accTop = lerpDouble(0, 6, c)!;
+                // Right to left, the island mirrors: the accessory leads.
+                final bool rtl =
+                    Directionality.of(context) == TextDirection.rtl;
+                final double pillX = rtl ? full - left - w : left;
+                final double accX = rtl ? full - accLeft - ch : accLeft;
                 return SizedBox(
                   width: full,
                   height: h,
@@ -203,7 +210,7 @@ class _NeoFloatingIslandState extends State<NeoFloatingIsland>
                       clipBehavior: Clip.none,
                       children: [
                         Positioned(
-                          left: left,
+                          left: pillX,
                           top: 0,
                           width: w,
                           height: h,
@@ -217,8 +224,8 @@ class _NeoFloatingIslandState extends State<NeoFloatingIsland>
                                 children: [
                                   // The pill's content keeps its place
                                   // and fades out over the first half.
-                                  Positioned(
-                                    left: 0,
+                                  PositionedDirectional(
+                                    start: 0,
                                     top: 0,
                                     child: IgnorePointer(
                                       ignoring: c > .5,
@@ -228,8 +235,8 @@ class _NeoFloatingIslandState extends State<NeoFloatingIsland>
                                       ),
                                     ),
                                   ),
-                                  Positioned(
-                                    left: 0,
+                                  PositionedDirectional(
+                                    start: 0,
                                     top: 0,
                                     child: IgnorePointer(
                                       ignoring: c < .5,
@@ -246,7 +253,7 @@ class _NeoFloatingIslandState extends State<NeoFloatingIsland>
                         ),
                         if (hasAccessory)
                           Positioned(
-                            left: accLeft,
+                            left: accX,
                             top: accTop,
                             width: ch,
                             height: ch,

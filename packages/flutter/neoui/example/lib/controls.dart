@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:neoui/neoui.dart';
 
+import 'resize.dart';
+
 class ControlsPage extends StatefulWidget {
   const ControlsPage({super.key});
   @override
@@ -116,10 +118,8 @@ class _ControlsState extends State<ControlsPage> {
                     ),
                     ListenableBuilder(
                       listenable: reminder,
-                      builder: (_, _) => AnimatedSize(
-                        duration: MediaQuery.disableAnimationsOf(context)
-                            ? Duration.zero
-                            : const Duration(milliseconds: 200),
+                      builder: (_, _) => GalleryResize(
+                        duration: const Duration(milliseconds: 200),
                         curve: Curves.easeInOut,
                         child: reminder.value
                             ? Padding(

@@ -91,7 +91,13 @@ class _NeoGaugeState extends State<NeoGauge>
   @override
   void didUpdateWidget(NeoGauge old) {
     super.didUpdateWidget(old);
-    if (_fraction != _t.value) {
+    // Only a new value moves the fill: an unrelated rebuild mid-animation
+    // must not restart the ease from where the fill happens to be.
+    final double was = ((old.value - old.min) / (old.max - old.min)).clamp(
+      0.0,
+      1.0,
+    );
+    if (_fraction != was) {
       _t.animateTo(
         _fraction,
         duration: NeoAccessibility.of(context)

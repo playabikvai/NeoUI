@@ -53,6 +53,9 @@ class _GlassContextMenuState extends State<GlassContextMenu> {
   int? _pointer;
   Offset _downAt = Offset.zero;
   bool _opened = false;
+  // Back (Android's back button or gesture) closes the menu rather than
+  // the page under it.
+  LocalHistoryEntry? _history;
 
   Offset _toOverlay(Offset global) {
     final RenderObject? box = _menu?.currentContext?.findRenderObject();
@@ -65,6 +68,18 @@ class _GlassContextMenuState extends State<GlassContextMenu> {
     if (_menu != null || !mounted || widget.items.isEmpty) {
       return;
     }
+    final ModalRoute<Object?>? route = ModalRoute.of(context);
+    if (route != null) {
+      final LocalHistoryEntry history = LocalHistoryEntry(
+        impliesAppBarDismissal: false,
+        onRemove: () {
+          _history = null;
+          _later((_GlassMenuOverlayState menu) => menu.close());
+        },
+      );
+      _history = history;
+      route.addLocalHistoryEntry(history);
+    }
     setState(() {
       _menu = _showGlassMenu(
         context: context,
@@ -73,6 +88,7 @@ class _GlassContextMenuState extends State<GlassContextMenu> {
         preview: widget.child,
         pressing: pressing,
         onClosed: () {
+          _history?.remove();
           if (mounted) {
             setState(() {
               _menu = null;
@@ -152,6 +168,13 @@ class _GlassContextMenuState extends State<GlassContextMenu> {
   @override
   void dispose() {
     _timer?.cancel();
+    final LocalHistoryEntry? history = _history;
+    _history = null;
+    if (history != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => history.remove());
+    }
+    // The menu doesn't outlive its view.
+    _menu?.currentState?.close();
     super.dispose();
   }
 

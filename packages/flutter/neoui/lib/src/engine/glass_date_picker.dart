@@ -235,6 +235,10 @@ class _GlassDatePickerState extends State<GlassDatePicker> {
     widget.value,
   );
   OverlayEntry? _entry;
+  final GlobalKey<_DateOverlayState> _overlay = GlobalKey<_DateOverlayState>();
+  // Back (Android's back button or gesture) closes the picker rather than
+  // the page under it.
+  LocalHistoryEntry? _history;
   _DateOverlayKind? _open;
   bool _closing = false;
 
@@ -246,12 +250,21 @@ class _GlassDatePickerState extends State<GlassDatePicker> {
 
   @override
   void dispose() {
-    _removeOverlay();
+    _removeOverlay(disposing: true);
     _value.dispose();
     super.dispose();
   }
 
-  void _removeOverlay() {
+  void _removeOverlay({bool disposing = false}) {
+    final LocalHistoryEntry? history = _history;
+    _history = null;
+    if (history != null) {
+      if (!disposing) {
+        history.remove();
+      } else {
+        WidgetsBinding.instance.addPostFrameCallback((_) => history.remove());
+      }
+    }
     final OverlayEntry? entry = _entry;
     _entry = null;
     if (entry != null) {
@@ -273,10 +286,24 @@ class _GlassDatePickerState extends State<GlassDatePicker> {
       box.getTransformTo(overlayBox),
       Offset.zero & box.size,
     );
+    final ModalRoute<Object?>? route = ModalRoute.of(context);
+    if (route != null) {
+      final LocalHistoryEntry history = LocalHistoryEntry(
+        impliesAppBarDismissal: false,
+        onRemove: () {
+          if (_history == null) return;
+          _history = null;
+          _overlay.currentState?.close();
+        },
+      );
+      _history = history;
+      route.addLocalHistoryEntry(history);
+    }
     _entry = OverlayEntry(
       builder: (BuildContext overlayContext) => InheritedTheme.captureAll(
         context,
         _DateOverlay(
+          key: _overlay,
           kind: kind,
           label: label,
           value: _value,
@@ -444,6 +471,7 @@ class _DateCapsule extends StatelessWidget {
 
 class _DateOverlay extends StatefulWidget {
   const _DateOverlay({
+    super.key,
     required this.kind,
     required this.label,
     required this.value,

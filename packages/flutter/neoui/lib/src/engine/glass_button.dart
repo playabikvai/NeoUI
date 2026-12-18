@@ -234,10 +234,15 @@ class GlassButton extends StatelessWidget {
         final bool dark =
             _glassIsDarkOf(context) ??
             MediaQuery.platformBrightnessOf(context) == Brightness.dark;
+        // The label is painted, so it takes the inherited family itself
+        // (NeoTheme's fonts reach it through the DefaultTextStyle).
+        final TextStyle inherited = DefaultTextStyle.of(context).style;
         return _GlassLabel(
           label: label,
           icon: icon,
           style: TextStyle(
+            fontFamily: inherited.fontFamily,
+            fontFamilyFallback: inherited.fontFamilyFallback,
             fontSize: m.font,
             fontWeight: FontWeight.w400,
             letterSpacing: m.tracking,
