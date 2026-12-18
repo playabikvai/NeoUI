@@ -1,6 +1,8 @@
 import 'package:liquidum/liquidum.dart' as liquid;
 import 'package:material_ui/material_ui.dart';
 
+import 'accessibility.dart' show neoFontScope;
+
 /// What a [NeoDatePicker] shows and edits.
 enum NeoDatePickerMode {
   /// The date: a tap opens the calendar.
@@ -56,12 +58,16 @@ class NeoDatePicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Widget picker = liquid.GlassDatePicker(
-      value: value,
-      onChanged: onChanged,
-      mode: liquid.GlassDatePickerMode.values[mode.index],
-      firstDate: firstDate,
-      lastDate: lastDate,
+    // Its label and wheels are drawn in the inherited family: the theme's.
+    final Widget picker = neoFontScope(
+      context,
+      liquid.GlassDatePicker(
+        value: value,
+        onChanged: onChanged,
+        mode: liquid.GlassDatePickerMode.values[mode.index],
+        firstDate: firstDate,
+        lastDate: lastDate,
+      ),
     );
     return semanticLabel == null
         ? picker

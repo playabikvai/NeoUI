@@ -138,6 +138,58 @@ NeoToolbar(
 )
 ```
 
+## بازخورد، ناوبری تکمیلی و دسترس‌پذیری (API فلاتر)
+
+این اجزا هم به همان شیوه ساخته شده‌اند: شیشهٔ Liquidum (و گروه‌های شیشه‌ای آن که شیشه‌های نزدیک به هم را در هم ذوب می‌کنند) زیر API خود NeoUI. رنگ و فونت از `NeoTheme` می‌آید و همهٔ اجزا از `NeoAccessibility` پیروی می‌کنند (کاهش حرکت، حرکت را کوتاه می‌کند و کاهش شفافیت، شیشه را به سطحی مات تبدیل می‌کند).
+
+### NeoToast
+
+`showNeoToast(context, message:, icon:, actionLabel:, onAction:, duration:)`: کپسولی شیشه‌ای که از بالا لغزان و محوشونده وارد می‌شود، پس از `duration` (۳ ثانیه) خودش می‌رود و با کشیدن به بالا زودتر بسته می‌شود. پیام‌هایی که هنگام نمایش یک پیام نشان داده شوند در صف می‌مانند؛ `NeoToast.dismissAll(context)` همه را پاک می‌کند. صفحه‌خوان‌ها پیام را اعلام می‌کنند. `NeoToast(...)` به‌تنهایی هم یک ویجت است.
+
+```dart
+showNeoToast(context, message: 'Photo deleted', actionLabel: 'Undo', onAction: undo);
+```
+
+### NeoProgressIndicator
+
+`NeoProgressIndicator(value:)` (خطی، کپسولی ۴ واحدی) و `NeoProgressIndicator.circular(value:, size:)`. با `value` (۰ تا ۱) به‌نرمی به هر مقدار تازه می‌رسد؛ با `null` نامعین است: نوار خطی تکه‌ای را در طول خود می‌چرخاند و نوع دایره‌ای همان چرخندهٔ هشت‌پرهٔ iOS است. جابه‌جایی میان این دو با محوشدن انجام می‌شود. در هر فریم فقط نقاشی تغییر می‌کند.
+
+### NeoGauge
+
+سنجه (Gauge) در SwiftUI: `NeoGauge(value:, min:, max:, style: NeoGaugeStyle.linearCapacity | accessoryCircular | accessoryCircularCapacity, label:, currentValueLabel:, minLabel:, maxLabel:, color:, colors:)`. پارامتر `colors` گرادیانی در طول مسیر می‌کشد. مقدار تازه به‌نرمی سر جایش می‌نشیند.
+
+### NeoPageControl
+
+`NeoPageControl(count:, currentPage:, onPageChanged:, controller:, glass:)`: نقطه‌های صفحه در iOS. نقطهٔ فعلی به‌سوی صفحهٔ بعد کشیده می‌شود و صفحهٔ قبلی را رها می‌کند؛ لمس پیش یا پس از آن یک صفحه عقب یا جلو می‌برد و کشیدن روی نقطه‌ها میان صفحه‌ها جابه‌جا می‌شود. با یک `PageController` موقعیت پیمایش را میان صفحه‌ها هم دنبال می‌کند. `glass: true` نقطه‌ها را روی کپسولی شیشه‌ای می‌گذارد.
+
+### NeoFloatingIsland
+
+`NeoFloatingIsland(expanded:, onExpandedChanged:, child:, expandedChild:, accessory:, onAccessoryTap:)`: قرصی شیشه‌ای (پخش‌کنندهٔ کوچک یا وضعیت زنده) که با فنر به پنلی گرد باز و دوباره بسته می‌شود و دو محتوا درون شیشه جای خود را با محوشدن به هم می‌دهند. `accessory` اختیاری در دایرهٔ شیشه‌ای خودش کنار قرص می‌نشیند و هنگام باز شدن در پنل ذوب می‌شود. اندازه‌ها: `collapsedWidth`، `collapsedHeight`، `expandedWidth`، `expandedHeight` و `expandedRadius`.
+
+### NeoSidebar · NeoTabRail
+
+ناوبری شیشه‌ای برای صفحه‌های پهن که همان `NeoTabItem`های `NeoTabBar` را می‌گیرد. `NeoSidebar(title:, items:, selectedIndex:, onSelected:, header:, footer:, width:)` نوار کناری شناور iPadOS 26 است و `NeoTabRail(items:, selectedIndex:, onSelected:, showLabels:, leading:, trailing:)` کپسولی عمودی از زبانه‌ها. در هر دو، برجستگی انتخاب به ردیف تازه می‌لغزد و ردیف‌ها برای صفحه‌خوان و صفحه‌کلید دکمه‌اند. خودتان آن‌ها را کنار محتوا بگذارید؛ `NeoTabScaffold` نوار پایینش را نگه می‌دارد.
+
+### NeoTabBarNative
+
+`NeoTabBarNative(items:, selectedIndex:, onSelected:, selectedColor:)`: در iOS و macOS نوار زبانهٔ خود سیستم (`UITabBar` در UIKit، از راه cupertino_native_better؛ ۲ تا ۵ زبانه، برچسب‌ها با فونت `NeoTheme`) و در جاهای دیگر `NeoTabBar`. `NeoTabBarNative.isNative` می‌گوید کدام است و `forceFallback: true` همیشه `NeoTabBar` را می‌کشد.
+
+### NeoTabBarRouteObserver
+
+آن را به `observers` یک ناوبر بدهید و به `NeoTabBar(routeObserver:)` (یا `NeoTabBarNative`) بسپارید: نواری که بالای آن ناوبر قرار دارد، وقتی صفحه‌ای روی صفحهٔ نخست باز می‌شود (`hideOnPush`) یا دیالوگ یا برگه‌ای باز است (`hideOnModal`)، به پایین می‌لغزد و کنار می‌رود و با بسته شدن آن‌ها برمی‌گردد. در iOS و macOS به نوار بومی هم گزارش می‌دهد.
+
+```dart
+final tabRoutes = NeoTabBarRouteObserver();
+MaterialApp(navigatorObservers: [tabRoutes], /* ... */);
+NeoTabBar(items: tabs, selectedIndex: i, onSelected: select, routeObserver: tabRoutes);
+```
+
+### NeoAccessibility
+
+`NeoAccessibility(reduceMotion:, reduceTransparency:, boldText:, highContrast:, textScale:, child:)`: تنظیمات برای همهٔ اجزای زیر آن؛ هرچه null بماند از سیستم پیروی می‌کند. این تنظیمات در `MediaQuery` نوشته می‌شوند (تا ویجت‌های خود فلاتر هم پیروی کنند) و کاهش شفافیت، شیشهٔ `NeoTheme` را خاموش می‌کند. `NeoAccessibility.of(context)` آن‌ها را می‌خواند (`reduceMotion`، `reduceTransparency`، `boldText`، `highContrast`، `textScaler` و `motion(duration)`).
+
+منوها، انتخابگر تاریخ و نوارهای `NeoToolbar` هم اکنون برچسب‌هایشان را با فونت `NeoTheme` می‌کشند.
+
 ## پیشنهاد برای نخستین مرحلهٔ ساخت
 
 پیشنهاد می‌کنیم با یک گالری کوچک فلاتر روی اندروید شروع کنیم تا بتوان رفتار کنترل‌ها را در حالت‌های مختلف نمایش، روی یک صفحه مقایسه کرد.

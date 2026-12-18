@@ -1,6 +1,8 @@
 import 'package:liquidum/liquidum.dart' as liquid;
 import 'package:material_ui/material_ui.dart';
 
+import 'accessibility.dart' show neoFontScope;
+
 import 'menus.dart';
 
 /// An item in a [NeoToolbar]'s bars, as UIKit's `UIBarButtonItem`: an
@@ -128,14 +130,22 @@ class NeoToolbar extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => liquid.GlassPage(
-    title: title,
-    largeTitle: largeTitle,
-    onBack: onBack,
-    leading: _bar(leading),
-    actions: _bar(actions),
-    toolbar: _bar(items),
-    backgroundColor: backgroundColor,
-    child: child,
-  );
+  Widget build(BuildContext context) {
+    // The bars draw their title and items in the inherited family (the
+    // theme's fonts); the page's content keeps its own text style.
+    final TextStyle outer = DefaultTextStyle.of(context).style;
+    return neoFontScope(
+      context,
+      liquid.GlassPage(
+        title: title,
+        largeTitle: largeTitle,
+        onBack: onBack,
+        leading: _bar(leading),
+        actions: _bar(actions),
+        toolbar: _bar(items),
+        backgroundColor: backgroundColor,
+        child: DefaultTextStyle(style: outer, child: child),
+      ),
+    );
+  }
 }

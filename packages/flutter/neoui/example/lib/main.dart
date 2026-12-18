@@ -1,4 +1,6 @@
 import 'presentations.dart';
+import 'feedback.dart';
+import 'nav_extras.dart';
 import 'menus.dart';
 import 'icons.dart';
 import 'controls.dart';
@@ -240,6 +242,8 @@ class _GalleryState extends State<Gallery> with SingleTickerProviderStateMixin {
                             'Navigation',
                             'Search & alerts',
                             'Menus & sheets',
+                            'Feedback & progress',
+                            'Navigation extras',
                             'Icons',
                           ])
                             NeoButton(
@@ -249,6 +253,8 @@ class _GalleryState extends State<Gallery> with SingleTickerProviderStateMixin {
                                 'Controls' => Icons.tune,
                                 'Search & alerts' => Icons.search,
                                 'Menus & sheets' => Icons.menu_open,
+                                'Feedback & progress' => Icons.speed,
+                                'Navigation extras' => Icons.view_sidebar,
                                 'Icons' => Icons.category,
                                 _ => Icons.explore,
                               },
@@ -317,6 +323,10 @@ class _GalleryState extends State<Gallery> with SingleTickerProviderStateMixin {
                                         'Search & alerts' =>
                                           const PresentationsPage(),
                                         'Menus & sheets' => const MenusPage(),
+                                        'Feedback & progress' =>
+                                          const FeedbackPage(),
+                                        'Navigation extras' =>
+                                          const NavExtrasPage(),
                                         'Icons' => const IconsPage(),
                                         _ => NavigationPage(glass: glass),
                                       },

@@ -136,6 +136,58 @@ NeoToolbar(
 )
 ```
 
+## Feedback, navigation extras & accessibility (Flutter API)
+
+Built the same way: Liquidum's glass (and its glass groups, which melt neighboring glass together) under NeoUI's own API. Colors and fonts follow `NeoTheme`; every component honors `NeoAccessibility` (reduced motion cuts its motion, reduced transparency turns its glass into a frosted surface).
+
+### NeoToast
+
+`showNeoToast(context, message:, icon:, actionLabel:, onAction:, duration:)`: a glass capsule that slides and fades in from the top, leaves on its own after `duration` (3 s), and goes sooner when swiped up. Toasts shown while one is up wait their turn; `NeoToast.dismissAll(context)` clears them. Screen readers announce the message. `NeoToast(...)` is also a plain widget.
+
+```dart
+showNeoToast(context, message: 'Photo deleted', actionLabel: 'Undo', onAction: undo);
+```
+
+### NeoProgressIndicator
+
+`NeoProgressIndicator(value:)` (linear, 4pt capsule) and `NeoProgressIndicator.circular(value:, size:)`. With a `value` (0–1) it eases to each new value; with `null` it is indeterminate: the bar sweeps a segment, the circle is iOS's eight-spoke spinner. Switching between the two crossfades. Only paint changes per frame.
+
+### NeoGauge
+
+SwiftUI's gauge: `NeoGauge(value:, min:, max:, style: NeoGaugeStyle.linearCapacity | accessoryCircular | accessoryCircularCapacity, label:, currentValueLabel:, minLabel:, maxLabel:, color:, colors:)`. `colors` draws a gradient along the track. A new value eases into place.
+
+### NeoPageControl
+
+`NeoPageControl(count:, currentPage:, onPageChanged:, controller:, glass:)`: iOS's dots. The current dot stretches toward the next page and lets go of the old one; tapping before or after it pages back or forward, and dragging along the dots scrubs. With a `PageController` it follows the scroll position between pages. `glass: true` puts the dots on a glass capsule.
+
+### NeoFloatingIsland
+
+`NeoFloatingIsland(expanded:, onExpandedChanged:, child:, expandedChild:, accessory:, onAccessoryTap:)`: a glass pill (a mini player, a live status) that springs open into a rounded panel and back, the two contents crossfading inside the glass. The optional `accessory` sits in its own glass circle beside the pill and melts into the panel as it opens. Sizes: `collapsedWidth`, `collapsedHeight`, `expandedWidth`, `expandedHeight`, `expandedRadius`.
+
+### NeoSidebar · NeoTabRail
+
+Navigation for wide screens on glass, taking the same `NeoTabItem`s as `NeoTabBar`. `NeoSidebar(title:, items:, selectedIndex:, onSelected:, header:, footer:, width:)` is iPadOS 26's floating sidebar; `NeoTabRail(items:, selectedIndex:, onSelected:, showLabels:, leading:, trailing:)` is a vertical capsule of tabs. In both the selection highlight slides to the new row; rows are buttons for screen readers and keyboards. Place them yourself beside the content; `NeoTabScaffold` keeps its bottom bar.
+
+### NeoTabBarNative
+
+`NeoTabBarNative(items:, selectedIndex:, onSelected:, selectedColor:)`: the system's own tab bar on iOS and macOS (UIKit's `UITabBar`, through cupertino_native_better; 2–5 items, labels in `NeoTheme`'s font) and `NeoTabBar` everywhere else. `NeoTabBarNative.isNative` tells which; `forceFallback: true` always draws `NeoTabBar`.
+
+### NeoTabBarRouteObserver
+
+Add it to a navigator's `observers` and pass it to `NeoTabBar(routeObserver:)` (or `NeoTabBarNative`): a bar placed above that navigator slides down out of the way while a page is pushed over the first one (`hideOnPush`) or a dialog or sheet is open (`hideOnModal`), and back when they are popped. On iOS and macOS it also feeds the native bar.
+
+```dart
+final tabRoutes = NeoTabBarRouteObserver();
+MaterialApp(navigatorObservers: [tabRoutes], /* ... */);
+NeoTabBar(items: tabs, selectedIndex: i, onSelected: select, routeObserver: tabRoutes);
+```
+
+### NeoAccessibility
+
+`NeoAccessibility(reduceMotion:, reduceTransparency:, boldText:, highContrast:, textScale:, child:)`: settings for everything below; anything left null follows the system. They are written into `MediaQuery` (so Flutter's own widgets follow too) and reduced transparency turns `NeoTheme`'s glass off. `NeoAccessibility.of(context)` reads them (`reduceMotion`, `reduceTransparency`, `boldText`, `highContrast`, `textScaler`, `motion(duration)`).
+
+Menus, the date picker and the toolbar's bars now draw their labels in `NeoTheme`'s font family too.
+
 ## First milestone proposal
 
 Start with a small Flutter gallery on Android. A single screen should make it easy to compare the same controls under different rendering conditions.

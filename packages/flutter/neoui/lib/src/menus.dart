@@ -1,6 +1,8 @@
 import 'package:liquidum/liquidum.dart' as liquid;
 import 'package:material_ui/material_ui.dart';
 
+import 'accessibility.dart' show neoFontScope;
+
 import '../neoui.dart' show NeoButtonSize;
 import 'style.dart';
 
@@ -121,8 +123,18 @@ class NeoContextMenu extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) =>
-      liquid.GlassContextMenu(items: neoMenuItems(items), child: child);
+  Widget build(BuildContext context) {
+    // The menu draws its rows in the inherited family: the theme's fonts.
+    // What it lifts keeps the text style it had.
+    final TextStyle outer = DefaultTextStyle.of(context).style;
+    return neoFontScope(
+      context,
+      liquid.GlassContextMenu(
+        items: neoMenuItems(items),
+        child: DefaultTextStyle(style: outer, child: child),
+      ),
+    );
+  }
 }
 
 /// The glass of a [NeoPopupMenuButton].
@@ -204,6 +216,10 @@ class NeoPopupMenuButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = NeoTheme.of(context);
+    return neoFontScope(context, _button(context, theme));
+  }
+
+  Widget _button(BuildContext context, NeoThemeData theme) {
     return liquid.GlassGroup(
       brightness: Theme.of(context).brightness,
       child: liquid.GlassButton(

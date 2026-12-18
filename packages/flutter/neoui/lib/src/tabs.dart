@@ -2,7 +2,10 @@ import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:liquidum/liquidum.dart' as liquid;
 import 'package:material_ui/material_ui.dart';
 
+export 'tab_route.dart' show NeoTabBarRouteObserver;
+
 import 'crisp_icon.dart';
+import 'tab_route.dart';
 import 'style.dart';
 
 /// One tab of a [NeoTabBar]: plain values only (a label, symbols, a badge
@@ -128,12 +131,18 @@ class NeoTabBar extends StatelessWidget {
     this.searchPlaceholder = 'Search',
     this.onSearchChanged,
     this.onSearchSubmitted,
+    this.routeObserver,
   });
 
   final List<NeoTabItem> items;
   final int selectedIndex;
   final ValueChanged<int> onSelected;
   final ValueChanged<int>? onReselected;
+
+  /// Slides the bar away while this observer's navigator shows a page
+  /// pushed over its first one (or a dialog or sheet), and back when they
+  /// are popped. For a bar placed above that navigator.
+  final NeoTabBarRouteObserver? routeObserver;
 
   /// A separate glass circle at the trailing end, such as search or an
   /// action. It is selected with index [items].length.
@@ -166,7 +175,7 @@ class NeoTabBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = _BarDefaults(context, labelStyle);
     final colors = d.theme.colors;
-    return liquid.GlassTabBar(
+    final Widget bar = liquid.GlassTabBar(
       items: [for (final (i, item) in items.indexed) item.build(i)],
       selectedIndex: selectedIndex,
       onSelected: onSelected,
@@ -189,6 +198,9 @@ class NeoTabBar extends StatelessWidget {
       onSearchChanged: onSearchChanged,
       onSearchSubmitted: onSearchSubmitted,
     );
+    return routeObserver == null
+        ? bar
+        : NeoTabBarRouteObserver.hideWith(routeObserver!, bar);
   }
 }
 
