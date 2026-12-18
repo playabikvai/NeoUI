@@ -21,6 +21,7 @@ class GlassMenuItem {
   const GlassMenuItem({
     required String this.label,
     this.icon,
+    this.iconView,
     this.onPressed,
     this.destructive = false,
     this.checked = false,
@@ -31,6 +32,7 @@ class GlassMenuItem {
   const GlassMenuItem.divider()
     : label = null,
       icon = null,
+      iconView = null,
       onPressed = null,
       destructive = false,
       checked = false,
@@ -41,6 +43,7 @@ class GlassMenuItem {
   const GlassMenuItem.submenu({
     required String this.label,
     this.icon,
+    this.iconView,
     required List<GlassMenuItem> this.items,
   }) : onPressed = null,
        destructive = false,
@@ -52,6 +55,15 @@ class GlassMenuItem {
 
   /// A symbol before the label, as UIKit's `image`.
   final IconData? icon;
+
+  /// Any widget as the symbol, in place of [icon]: drawn 21pt square in the
+  /// row's color (given to it as its [IconTheme]), so an [Icon] or a vector
+  /// icon without a color of its own follows the row (red when
+  /// [destructive], faint when disabled).
+  final Widget? iconView;
+
+  /// Whether the row shows a symbol: an [icon] or an [iconView].
+  bool get hasIcon => icon != null || iconView != null;
 
   /// Called when the item is chosen (the menu closes); null disables it.
   final VoidCallback? onPressed;
@@ -1296,7 +1308,7 @@ class _GlassMenuOverlayState extends State<_GlassMenuOverlay>
       rect.shortestSide / 2,
     );
     final bool icons = groups.any(
-      (List<GlassMenuItem> g) => g.any((GlassMenuItem i) => i.icon != null),
+      (List<GlassMenuItem> g) => g.any((GlassMenuItem i) => i.hasIcon),
     );
     final Color color = dark
         ? const Color(0xF5FFFFFF)
@@ -1445,7 +1457,7 @@ class _GlassMenuList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool icons = groups.any(
-      (List<GlassMenuItem> g) => g.any((GlassMenuItem i) => i.icon != null),
+      (List<GlassMenuItem> g) => g.any((GlassMenuItem i) => i.hasIcon),
     );
     final bool checks = groups.any(
       (List<GlassMenuItem> g) => g.any((GlassMenuItem i) => i.checked),
@@ -1532,6 +1544,18 @@ class _GlassMenuList extends StatelessWidget {
     }
     return Column(mainAxisSize: MainAxisSize.min, children: children);
   }
+}
+
+// A row's symbol: its icon, or its icon view in the row's color.
+Widget _menuIcon(GlassMenuItem item, Color color) {
+  final Widget? view = item.iconView;
+  if (view == null) {
+    return Icon(item.icon, size: 21, color: color);
+  }
+  return IconTheme(
+    data: IconThemeData(size: 21, color: color),
+    child: SizedBox.square(dimension: 21, child: Center(child: view)),
+  );
 }
 
 class _GlassMenuRow extends StatelessWidget {
@@ -1623,13 +1647,13 @@ class _GlassMenuRow extends StatelessWidget {
                     ),
                   ),
                 ),
-              if (item.icon != null)
+              if (item.hasIcon)
                 Positioned(
                   left: iconCenter - 12,
                   width: 24,
                   top: 0,
                   bottom: 0,
-                  child: Center(child: Icon(item.icon, size: 21, color: color)),
+                  child: Center(child: _menuIcon(item, color)),
                 ),
               Positioned(
                 left: labelStart,
@@ -1715,13 +1739,13 @@ class _GlassMenuTile extends StatelessWidget {
                   ),
                 ),
               ),
-            if (item.icon != null)
+            if (item.hasIcon)
               Positioned(
                 left: 0,
                 right: 0,
                 top: _MenuMetrics.tileIcon - 12,
                 height: 24,
-                child: Center(child: Icon(item.icon, size: 21, color: color)),
+                child: Center(child: _menuIcon(item, color)),
               ),
             Positioned(
               left: 2,

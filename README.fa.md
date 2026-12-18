@@ -71,6 +71,73 @@
 
 <p dir="ltr"><code>NeoTabBarRouteObserver</code> · <code>NeoAccessibility</code></p>
 
+## منوها، برگه‌ها و نوارها (API فلاتر)
+
+این اجزا روی بستهٔ Liquidum که داخل مخزن قرار دارد ساخته شده‌اند: شیشه، چیدمان و فنرهای حرکتی آن که با iOS 26 سنجیده شده‌اند. API عمومی متعلق به خود NeoUI است (مقادیر ساده، enumها و callbackها) تا به پلتفرم‌های دیگر هم منتقل شود. هرجا جزء متن خودش را می‌کشد، فونت و رنگ تأکید از `NeoTheme` گرفته می‌شود.
+
+### NeoMenuItem
+
+یک ردیف از هر منوی NeoUI: `NeoMenuItem(label, icon, onPressed, destructive, checked)`، `NeoMenuItem.divider()` و `NeoMenuItem.submenu(label, icon, items)`. پارامتر `icon` هر ویجتی را می‌پذیرد (`NeoIcon(NeoIcons.copy)` یا `Icon(...)`) و با اندازهٔ ۲۱ و رنگ همان ردیف کشیده می‌شود.
+
+### NeoContextMenu
+
+با فشار طولانی، `child` روی صفحهٔ تیره‌شده بالا می‌آید و منوی شیشه‌ای از دل آن بیرون می‌آید؛ انگشت می‌تواند روی یک ردیف بلغزد و با برداشتن، آن را انتخاب کند. لمس‌های کوتاه مثل قبل به خود ویجت می‌رسند.
+
+```dart
+NeoContextMenu(
+  items: [
+    NeoMenuItem(label: 'Copy', icon: const NeoIcon(NeoIcons.copy), onPressed: copy),
+    const NeoMenuItem.divider(),
+    NeoMenuItem(label: 'Delete', destructive: true, onPressed: delete),
+  ],
+  child: photoCard,
+)
+```
+
+### NeoPopupMenuButton · NeoPopupMenuButton.icon
+
+دکمهٔ شیشه‌ای که کار اصلی‌اش باز کردن منویی است که از خود دکمه شکل می‌گیرد. سبک‌ها: `glass`، `clearGlass` و `prominentGlass`؛ اندازه‌ها از `NeoButtonSize`. برچسب آن به‌صورت زنده از شیشه کشیده می‌شود، پس آیکونش از نوع `IconData` است. `NeoPopUpButton` همچنان انتخابگر مقدار (فهرستی از گزینه‌ها با تیک) باقی می‌ماند.
+
+```dart
+NeoPopupMenuButton(label: 'Sort', items: [
+  NeoMenuItem(label: 'Name', checked: true, onPressed: byName),
+  NeoMenuItem(label: 'Date', onPressed: byDate),
+])
+```
+
+### NeoPopover
+
+`showNeoPopover` یا `NeoPopover.show(context:, builder:, size:)`: پنلی شیشه‌ای کنار ویجتی که `context` به آن تعلق دارد، با پیکانی رو به آن؛ از پیکان رشد می‌کند، صفحه را تیره نمی‌کند و با لمس بیرون از آن بسته می‌شود. نتیجه، مقداری است که با آن pop شود.
+
+### NeoBottomSheet · NeoNativeSheet
+
+`showNeoBottomSheet` یا `NeoBottomSheet.show(context:, builder:, detents:, showGrabber:, brightness:)`: برگهٔ iOS 26؛ زیر ارتفاع کامل شیشه‌ای و در ارتفاع کامل مات است و بین `NeoSheetDetent.medium`، `.large` و `.height(points)` کشیده می‌شود. `NeoNativeSheet.show(title:, leading:, trailing:, rows:, footer:)` برگه‌ای آماده با چیدمان UIKit است (نوار عنوان با `NeoSheetButton`ها و فهرستی از `NeoSheetRow`ها) و با ردیفی که آن را بسته است تمام می‌شود.
+
+### NeoDatePicker
+
+`NeoDatePicker(value:, onChanged:, mode: NeoDatePickerMode.date | time | dateAndTime, firstDate:, lastDate:)`: انتخابگر فشردهٔ UIKit؛ با لمس، تقویم یا چرخ‌های ساعت روی شیشه‌ای که از برچسب رشد می‌کند باز می‌شود.
+
+### NeoScrollEdgeEffect
+
+لبهٔ نرم iOS 26 جایی که محتوا زیر یک نوار می‌لغزد. آن را در یک `Stack` روی فهرست قرار دهید: `NeoScrollEdgeEffect(edge: NeoScrollEdge.top, controller:, extent:, style: NeoScrollEdgeStyle.soft | dim, backgroundColor:)`. با controller، فقط وقتی محتوا زیر لبه است به‌آرامی ظاهر می‌شود.
+
+### NeoToolbar
+
+صفحه‌ای با نوارهای شیشه‌ای: نوار ناوبری (`title`، `largeTitle`، دکمهٔ بازگشت با `onBack`، `leading` و `actions`) و نوار ابزار پایین با `items` (`NeoBarItem(icon:, label:, onPressed:, menu:, prominent:)` و `NeoBarItem.space()`)؛ محتوا زیر هر دو نوار پیمایش می‌شود.
+
+```dart
+NeoToolbar(
+  title: 'Notes',
+  onBack: () => Navigator.pop(context),
+  items: [
+    NeoBarItem(icon: Icons.delete_outline, semanticLabel: 'Delete', onPressed: delete),
+    const NeoBarItem.space(),
+    NeoBarItem(label: 'Done', prominent: true, onPressed: done),
+  ],
+  child: ListView(children: rows),
+)
+```
+
 ## پیشنهاد برای نخستین مرحلهٔ ساخت
 
 پیشنهاد می‌کنیم با یک گالری کوچک فلاتر روی اندروید شروع کنیم تا بتوان رفتار کنترل‌ها را در حالت‌های مختلف نمایش، روی یک صفحه مقایسه کرد.

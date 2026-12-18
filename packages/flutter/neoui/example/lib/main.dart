@@ -1,4 +1,5 @@
 import 'presentations.dart';
+import 'menus.dart';
 import 'icons.dart';
 import 'controls.dart';
 import 'navigation.dart';
@@ -238,6 +239,7 @@ class _GalleryState extends State<Gallery> with SingleTickerProviderStateMixin {
                             'Controls',
                             'Navigation',
                             'Search & alerts',
+                            'Menus & sheets',
                             'Icons',
                           ])
                             NeoButton(
@@ -246,6 +248,7 @@ class _GalleryState extends State<Gallery> with SingleTickerProviderStateMixin {
                                 'Buttons' => Icons.widgets,
                                 'Controls' => Icons.tune,
                                 'Search & alerts' => Icons.search,
+                                'Menus & sheets' => Icons.menu_open,
                                 'Icons' => Icons.category,
                                 _ => Icons.explore,
                               },
@@ -291,7 +294,9 @@ class _GalleryState extends State<Gallery> with SingleTickerProviderStateMixin {
                                           child:
                                               section == 'Navigation' ||
                                                   section == 'Buttons' ||
-                                                  section == 'Search & alerts'
+                                                  section ==
+                                                      'Search & alerts' ||
+                                                  section == 'Menus & sheets'
                                               ? _ExitFrame(
                                                   // A snapshot of the page
                                                   // on entry costs a frame;
@@ -311,6 +316,7 @@ class _GalleryState extends State<Gallery> with SingleTickerProviderStateMixin {
                                         'Controls' => const ControlsPage(),
                                         'Search & alerts' =>
                                           const PresentationsPage(),
+                                        'Menus & sheets' => const MenusPage(),
                                         'Icons' => const IconsPage(),
                                         _ => NavigationPage(glass: glass),
                                       },

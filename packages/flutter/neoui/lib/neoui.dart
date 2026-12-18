@@ -9,6 +9,11 @@ export 'src/crisp_icon.dart';
 export 'src/neo_icon.dart';
 export 'src/dialogs.dart';
 export 'src/search_bar.dart';
+export 'src/menus.dart' hide neoMenuItems;
+export 'src/sheets.dart';
+export 'src/date_picker.dart';
+export 'src/scroll_edge.dart';
+export 'src/toolbar.dart';
 
 import 'src/button_motion.dart';
 

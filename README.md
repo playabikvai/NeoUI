@@ -69,6 +69,73 @@ Names are provisional. Platform availability will be documented after testing.
 
 <p dir="ltr"><code>NeoTabBarRouteObserver</code> · <code>NeoAccessibility</code></p>
 
+## Menus, sheets & bars (Flutter API)
+
+These components are built on the vendored Liquidum package: its glass, layout and springs, measured against iOS 26. The public API is NeoUI's own (plain values, enums and callbacks), so it carries over to other platforms. Fonts and the accent come from `NeoTheme` where the component draws text of its own.
+
+### NeoMenuItem
+
+One row of any NeoUI menu: `NeoMenuItem(label, icon, onPressed, destructive, checked)`, `NeoMenuItem.divider()` and `NeoMenuItem.submenu(label, icon, items)`. `icon` takes any widget (`NeoIcon(NeoIcons.copy)`, `Icon(...)`); it is drawn 21pt in the row's color.
+
+### NeoContextMenu
+
+A long press lifts `child` over the dimmed screen and grows a glass menu out of it; a finger can slide onto a row and lift to choose it. Short taps stay the child's own.
+
+```dart
+NeoContextMenu(
+  items: [
+    NeoMenuItem(label: 'Copy', icon: const NeoIcon(NeoIcons.copy), onPressed: copy),
+    const NeoMenuItem.divider(),
+    NeoMenuItem(label: 'Delete', destructive: true, onPressed: delete),
+  ],
+  child: photoCard,
+)
+```
+
+### NeoPopupMenuButton · NeoPopupMenuButton.icon
+
+A glass button whose primary action is a menu that morphs out of the button. Styles: `glass`, `clearGlass`, `prominentGlass`; sizes from `NeoButtonSize`. Its label is drawn vibrantly from the glass, so its icon is an `IconData`. `NeoPopUpButton` stays the value picker (a checked list of choices).
+
+```dart
+NeoPopupMenuButton(label: 'Sort', items: [
+  NeoMenuItem(label: 'Name', checked: true, onPressed: byName),
+  NeoMenuItem(label: 'Date', onPressed: byDate),
+])
+```
+
+### NeoPopover
+
+`showNeoPopover` / `NeoPopover.show(context:, builder:, size:)`: a glass panel beside the widget `context` belongs to, its arrow pointing at it; it grows out of the arrow, has no dim, and a tap outside dismisses it. Completes with the value it is popped with.
+
+### NeoBottomSheet · NeoNativeSheet
+
+`showNeoBottomSheet` / `NeoBottomSheet.show(context:, builder:, detents:, showGrabber:, brightness:)`: the iOS 26 sheet, glass below the large detent and opaque at it, dragged between `NeoSheetDetent.medium`, `.large` and `.height(points)`. `NeoNativeSheet.show(title:, leading:, trailing:, rows:, footer:)` is a ready-made sheet in UIKit's layout (title bar with `NeoSheetButton`s, an inset list of `NeoSheetRow`s) and completes with the row that closed it.
+
+### NeoDatePicker
+
+`NeoDatePicker(value:, onChanged:, mode: NeoDatePickerMode.date | time | dateAndTime, firstDate:, lastDate:)`: UIKit's compact picker; a tap opens the calendar or the time wheels on glass grown out of the label.
+
+### NeoScrollEdgeEffect
+
+iOS 26's soft edge where content scrolls under a bar. Put it in a `Stack` over the scroll view: `NeoScrollEdgeEffect(edge: NeoScrollEdge.top, controller:, extent:, style: NeoScrollEdgeStyle.soft | dim, backgroundColor:)`. With a controller it fades in while content is under the edge.
+
+### NeoToolbar
+
+A page with glass bars: a navigation bar (`title`, `largeTitle`, back button via `onBack`, `leading`, `actions`) and a bottom toolbar of `items` (`NeoBarItem(icon:, label:, onPressed:, menu:, prominent:)`, `NeoBarItem.space()`), with the content scrolling under both.
+
+```dart
+NeoToolbar(
+  title: 'Notes',
+  onBack: () => Navigator.pop(context),
+  items: [
+    NeoBarItem(icon: Icons.delete_outline, semanticLabel: 'Delete', onPressed: delete),
+    const NeoBarItem.space(),
+    NeoBarItem(label: 'Done', prominent: true, onPressed: done),
+  ],
+  child: ListView(children: rows),
+)
+```
+
 ## First milestone proposal
 
 Start with a small Flutter gallery on Android. A single screen should make it easy to compare the same controls under different rendering conditions.
