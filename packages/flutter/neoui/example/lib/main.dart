@@ -1,4 +1,5 @@
 import 'presentations.dart';
+import 'icons.dart';
 import 'controls.dart';
 import 'navigation.dart';
 import "buttons.dart";
@@ -237,6 +238,7 @@ class _GalleryState extends State<Gallery> with SingleTickerProviderStateMixin {
                             'Controls',
                             'Navigation',
                             'Search & alerts',
+                            'Icons',
                           ])
                             NeoButton(
                               label: section,
@@ -244,6 +246,7 @@ class _GalleryState extends State<Gallery> with SingleTickerProviderStateMixin {
                                 'Buttons' => Icons.widgets,
                                 'Controls' => Icons.tune,
                                 'Search & alerts' => Icons.search,
+                                'Icons' => Icons.category,
                                 _ => Icons.explore,
                               },
                               style: NeoButtonStyle.prominentGlass,
@@ -308,6 +311,7 @@ class _GalleryState extends State<Gallery> with SingleTickerProviderStateMixin {
                                         'Controls' => const ControlsPage(),
                                         'Search & alerts' =>
                                           const PresentationsPage(),
+                                        'Icons' => const IconsPage(),
                                         _ => NavigationPage(glass: glass),
                                       },
                                     ),

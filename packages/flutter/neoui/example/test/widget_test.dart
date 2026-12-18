@@ -692,6 +692,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(NeoGlassButtonGroup), findsNothing);
       await tester.ensureVisible(find.text('Buttons'));
+      // Read where the home rests once the scroll has settled.
+      await tester.pumpAndSettle();
       final homePosition = tester.getCenter(find.text('Restore defaults'));
       await tester.tap(
         find.ancestor(

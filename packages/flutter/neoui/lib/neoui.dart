@@ -6,13 +6,18 @@ export 'src/presentations.dart' show NeoColorBackdrop;
 export 'src/style.dart';
 export 'src/tabs.dart';
 export 'src/crisp_icon.dart';
+export 'src/neo_icon.dart';
 export 'src/dialogs.dart';
 export 'src/search_bar.dart';
 
 import 'src/button_motion.dart';
 
 import 'package:flutter/foundation.dart'
-    show defaultTargetPlatform, TargetPlatform;
+    show
+        defaultTargetPlatform,
+        TargetPlatform,
+        LicenseEntryWithLineBreaks,
+        LicenseRegistry;
 
 import 'src/segments.dart';
 import "src/glass_toggle.dart";
@@ -29,6 +34,19 @@ import 'package:material_ui/material_ui.dart';
 abstract final class NeoCore {
   static Future<void> initialize() async {
     WidgetsFlutterBinding.ensureInitialized();
+    // NeoIcon's outlines are Font Awesome Free icons (CC BY 4.0); credit
+    // them on the app's license page.
+    LicenseRegistry.addLicense(
+      () => Stream.value(
+        const LicenseEntryWithLineBreaks(
+          ['NeoIcon (Font Awesome Free)'],
+          'Font Awesome Free 6.7.2 icons by Fonticons, Inc. '
+          '(https://fontawesome.com), licensed under CC BY 4.0 '
+          '(https://fontawesome.com/license/free). Solid and regular '
+          'styles only; no brand icons.',
+        ),
+      ),
+    );
     await Future.wait([
       glass.AdaptiveLiquidGlass.initialize(supportLiquidGlassOnAndroid: true),
       liquid.Glass.precache(),

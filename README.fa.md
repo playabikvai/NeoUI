@@ -99,6 +99,8 @@
 
 برای پیشنهاد یک کنترل یا کتابخانه، [موضوع تازه‌ای در گیت‌هاب ثبت کنید](https://github.com/playabikvai/NeoUI/issues). می‌توانید فارسی یا انگلیسی بنویسید. پلتفرم هدف، یک نمونه از تعامل کاربر و رفتار مورد انتظار هنگام غیرفعال بودن جلوه‌های بصری را توضیح دهید.
 
+آیکون‌های <code>NeoIcon</code> از <a href="https://fontawesome.com">Font Awesome Free</a> نسخهٔ ۶٫۷٫۲ ساخت Fonticons, Inc. هستند و تحت مجوز <a href="https://fontawesome.com/license/free">CC BY 4.0</a> منتشر شده‌اند (فقط سبک‌های solid و regular، بدون آیکون برندها؛ متن کامل مجوز در <a href="LICENSES/FontAwesome-Free.txt">LICENSES/FontAwesome-Free.txt</a>).
+
 پروژهٔ NeoUI مستقل است. کد اصلی پروژه تحت [مجوز MIT](LICENSE) منتشر می‌شود. مجوزها و اعلان‌های حقوقی آثار دیگران به قوت خود باقی می‌مانند.
 
 </div>
