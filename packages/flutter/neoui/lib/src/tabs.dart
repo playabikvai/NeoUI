@@ -241,6 +241,8 @@ class NeoTabScaffold extends StatelessWidget {
   final Widget Function(Widget bar)? barBuilder;
   final EdgeInsetsGeometry? barMargin;
   final Widget? accessory;
+
+  /// Behind the pages; the app theme's scaffold background when null.
   final Color? backgroundColor;
   final Color? selectedColor;
   final Color? unselectedColor;
@@ -264,7 +266,8 @@ class NeoTabScaffold extends StatelessWidget {
       barBuilder: barBuilder,
       barMargin: barMargin,
       accessory: accessory,
-      backgroundColor: backgroundColor,
+      backgroundColor:
+          backgroundColor ?? Theme.of(context).scaffoldBackgroundColor,
       selectedColor: selectedColor ?? colors.accent,
       unselectedColor: unselectedColor ?? colors.secondary,
       badgeColor: badgeColor ?? colors.badge,

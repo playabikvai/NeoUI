@@ -188,6 +188,8 @@ NeoTabBar(items: tabs, selectedIndex: i, onSelected: select, routeObserver: tabR
 
 Menus, the date picker and the toolbar's bars now draw their labels in `NeoTheme`'s font family too.
 
+Defaults live in the package: `NeoButton`, `NeoSwitch`, `NeoSlider`, `NeoSegmentedControl`, `NeoStepper`, `NeoTabBar` and the rest look and move as in the gallery with no styling. `NeoTheme.appTheme(brightness, fonts:, colors:)` gives the app theme they are designed on (iOS system blue, grouped background, surfaces); the accent defaults to iOS system blue (`NeoColors.accentFor`), buttons and segmented controls draw in `NeoTheme`'s fonts, switches, sliders and segmented controls cross-fade when glass is turned on or off, and a nested `NeoTheme` keeps the outer one's glass setting unless it sets `glassEnabled`. Everything stays overridable per theme or per widget.
+
 ## First milestone proposal
 
 Start with a small Flutter gallery on Android. A single screen should make it easy to compare the same controls under different rendering conditions.

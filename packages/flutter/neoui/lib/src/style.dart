@@ -1,5 +1,7 @@
 import 'package:adaptive_liquid_glass/adaptive_liquid_glass.dart' as glass;
 import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart'
+    show ColorScheme, Colors, ThemeData;
 
 /// NeoUI's typefaces. Leave a family out and the app's own font is used.
 /// The values are plain family names, so the same choice carries over to
@@ -51,6 +53,16 @@ class NeoColors {
   /// Badges.
   final Color? badge;
 
+  /// iOS's system blue, NeoUI's accent when none is set.
+  static const Color systemBlue = Color(0xff007aff);
+
+  /// iOS's system blue in dark mode.
+  static const Color systemBlueDark = Color(0xff0a84ff);
+
+  /// [accent], or iOS's system blue for [brightness] when it is unset.
+  Color accentFor(Brightness brightness) =>
+      accent ?? (brightness == Brightness.dark ? systemBlueDark : systemBlue);
+
   NeoColors merge(NeoColors? other) => other == null
       ? this
       : NeoColors(
@@ -75,18 +87,31 @@ class NeoThemeData {
 }
 
 /// Place above the surfaces and controls that share a rendering preference,
-/// colors and fonts. A NeoTheme inside another keeps the outer one's colors
-/// and fonts except those it sets.
+/// colors and fonts. A NeoTheme inside another keeps the outer one's
+/// rendering preference, colors and fonts except those it sets.
+///
+/// The defaults are NeoUI's own look, so the components need no styling:
+///
+/// ```dart
+/// MaterialApp(
+///   theme: NeoTheme.appTheme(Brightness.light),
+///   darkTheme: NeoTheme.appTheme(Brightness.dark),
+///   builder: (context, child) => NeoTheme(child: child!),
+/// )
+/// ```
 class NeoTheme extends StatelessWidget {
   const NeoTheme({
     super.key,
     required this.child,
-    this.glassEnabled = true,
+    this.glassEnabled,
     this.colors,
     this.fonts,
   });
   final Widget child;
-  final bool glassEnabled;
+
+  /// Whether the components below draw Liquid Glass. Null keeps the outer
+  /// theme's choice (glass, when there is none).
+  final bool? glassEnabled;
   final NeoColors? colors;
   final NeoFonts? fonts;
 
@@ -95,19 +120,45 @@ class NeoTheme extends StatelessWidget {
       context.dependOnInheritedWidgetOfExactType<_NeoScope>()?.data ??
       const NeoThemeData();
 
+  /// The app theme NeoUI's components are designed on: iOS's system blue,
+  /// grouped background and surfaces, in [fonts] when given. Pass it to
+  /// `MaterialApp.theme` and `darkTheme`; change any of it with `copyWith`.
+  static ThemeData appTheme(
+    Brightness brightness, {
+    NeoFonts fonts = const NeoFonts(),
+    NeoColors colors = const NeoColors(),
+  }) {
+    final dark = brightness == Brightness.dark;
+    return ThemeData(
+      fontFamily: fonts.family,
+      fontFamilyFallback: fonts.fallback,
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: colors.accent ?? NeoColors.systemBlue,
+        brightness: brightness,
+        primary: colors.accentFor(brightness),
+        surface: dark ? const Color(0xff1c1c1e) : Colors.white,
+        onSurface: dark ? Colors.white : Colors.black,
+      ),
+      scaffoldBackgroundColor: dark
+          ? const Color(0xff000000)
+          : const Color(0xfff2f2f7),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final outer = of(context);
+    final enabled = glassEnabled ?? outer.glassEnabled;
     return _NeoScope(
       data: NeoThemeData(
-        glassEnabled: glassEnabled,
+        glassEnabled: enabled,
         colors: outer.colors.merge(colors),
         fonts: outer.fonts.merge(fonts),
       ),
       child: glass.LiquidGlassTheme(
         data: glass.LiquidGlassThemeData(
-          supportLiquidGlassOnAndroid: glassEnabled,
-          defaultMode: glassEnabled
+          supportLiquidGlassOnAndroid: enabled,
+          defaultMode: enabled
               ? glass.GlassRenderMode.auto
               : glass.GlassRenderMode.material,
         ),

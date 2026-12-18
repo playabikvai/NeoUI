@@ -71,19 +71,14 @@ class _MenusState extends State<MenusPage> {
               style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 12),
-            NeoButtonSurface(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final s in const ['Small', 'Large']) ...[
-                    NeoButton(
-                      label: s,
-                      onPressed: () => Navigator.of(c).pop(s),
-                    ),
-                    const SizedBox(width: 8),
-                  ],
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final s in const ['Small', 'Large']) ...[
+                  NeoButton(label: s, onPressed: () => Navigator.of(c).pop(s)),
+                  const SizedBox(width: 8),
                 ],
-              ),
+              ],
             ),
           ],
         ),
@@ -150,14 +145,8 @@ class _MenusState extends State<MenusPage> {
     chose('Native sheet: ${row?.title ?? 'closed'}');
   }
 
-  void toolbarPage() => Navigator.of(context).push(
-    galleryRoute(
-      (_) => NeoTheme(
-        glassEnabled: NeoTheme.of(context).glassEnabled,
-        child: const ToolbarDemoPage(),
-      ),
-    ),
-  );
+  void toolbarPage() =>
+      Navigator.of(context).push(galleryRoute((_) => const ToolbarDemoPage()));
 
   @override
   Widget build(BuildContext context) {
@@ -292,23 +281,21 @@ class _MenusState extends State<MenusPage> {
                   ],
                 ),
                 heading('Popover & sheets'),
-                NeoButtonSurface(
-                  child: Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: 10,
-                    runSpacing: 10,
-                    children: [
-                      Builder(
-                        builder: (b) => NeoButton(
-                          label: 'Popover',
-                          onPressed: () => popover(b),
-                        ),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    Builder(
+                      builder: (b) => NeoButton(
+                        label: 'Popover',
+                        onPressed: () => popover(b),
                       ),
-                      NeoButton(label: 'Bottom sheet', onPressed: bottomSheet),
-                      NeoButton(label: 'Native sheet', onPressed: nativeSheet),
-                      NeoButton(label: 'Toolbar page', onPressed: toolbarPage),
-                    ],
-                  ),
+                    ),
+                    NeoButton(label: 'Bottom sheet', onPressed: bottomSheet),
+                    NeoButton(label: 'Native sheet', onPressed: nativeSheet),
+                    NeoButton(label: 'Toolbar page', onPressed: toolbarPage),
+                  ],
                 ),
                 heading('Date picker'),
                 Row(

@@ -174,42 +174,37 @@ class _NavExtrasState extends State<NavExtrasPage> {
                         observers: [routes],
                         onGenerateRoute: (_) => PageRouteBuilder<void>(
                           pageBuilder: (_, _, _) => Center(
-                            child: NeoButtonSurface(
-                              child: NeoButton(
-                                label: 'Open detail',
-                                style: NeoButtonStyle.prominentGlass,
-                                onPressed: () => inner.currentState!.push(
-                                  PageRouteBuilder<void>(
-                                    transitionDuration: const Duration(
-                                      milliseconds: 340,
-                                    ),
-                                    reverseTransitionDuration: const Duration(
-                                      milliseconds: 260,
-                                    ),
-                                    transitionsBuilder: (_, a, _, child) =>
-                                        SlideTransition(
-                                          position: a.drive(
-                                            Tween(
-                                              begin: const Offset(1, 0),
-                                              end: Offset.zero,
-                                            ).chain(
-                                              CurveTween(
-                                                curve: Curves.easeOutCubic,
-                                              ),
+                            child: NeoButton(
+                              label: 'Open detail',
+                              style: NeoButtonStyle.prominentGlass,
+                              onPressed: () => inner.currentState!.push(
+                                PageRouteBuilder<void>(
+                                  transitionDuration: const Duration(
+                                    milliseconds: 340,
+                                  ),
+                                  reverseTransitionDuration: const Duration(
+                                    milliseconds: 260,
+                                  ),
+                                  transitionsBuilder: (_, a, _, child) =>
+                                      SlideTransition(
+                                        position: a.drive(
+                                          Tween(
+                                            begin: const Offset(1, 0),
+                                            end: Offset.zero,
+                                          ).chain(
+                                            CurveTween(
+                                              curve: Curves.easeOutCubic,
                                             ),
                                           ),
-                                          child: child,
                                         ),
-                                    pageBuilder: (c, _, _) => ColoredBox(
-                                      color: Theme.of(c).colorScheme.surface,
-                                      child: Center(
-                                        child: NeoButtonSurface(
-                                          child: NeoButton(
-                                            label: 'Back',
-                                            onPressed: () =>
-                                                Navigator.of(c).pop(),
-                                          ),
-                                        ),
+                                        child: child,
+                                      ),
+                                  pageBuilder: (c, _, _) => ColoredBox(
+                                    color: Theme.of(c).colorScheme.surface,
+                                    child: Center(
+                                      child: NeoButton(
+                                        label: 'Back',
+                                        onPressed: () => Navigator.of(c).pop(),
                                       ),
                                     ),
                                   ),

@@ -95,26 +95,24 @@ class _FeedbackState extends State<FeedbackPage> {
                 children: [
                   heading('Toast'),
                   Builder(
-                    builder: (b) => NeoButtonSurface(
-                      child: Wrap(
-                        alignment: WrapAlignment.center,
-                        spacing: 10,
-                        runSpacing: 10,
-                        children: [
-                          NeoButton(
-                            label: 'Show toast',
-                            onPressed: () => toast(b),
-                          ),
-                          NeoButton(
-                            label: 'With action',
-                            onPressed: () => undoToast(b),
-                          ),
-                          NeoButton(
-                            label: 'Queue three',
-                            onPressed: () => queue(b),
-                          ),
-                        ],
-                      ),
+                    builder: (b) => Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 10,
+                      runSpacing: 10,
+                      children: [
+                        NeoButton(
+                          label: 'Show toast',
+                          onPressed: () => toast(b),
+                        ),
+                        NeoButton(
+                          label: 'With action',
+                          onPressed: () => undoToast(b),
+                        ),
+                        NeoButton(
+                          label: 'Queue three',
+                          onPressed: () => queue(b),
+                        ),
+                      ],
                     ),
                   ),
                   heading('Progress'),
@@ -143,15 +141,13 @@ class _FeedbackState extends State<FeedbackPage> {
                     loading,
                     (v) => setState(() => loading = v),
                   ),
-                  NeoButtonSurface(
-                    child: Center(
-                      child: NeoButton(
-                        label: 'Advance 20%',
-                        onPressed: () => setState(
-                          () => progress = progress >= 1
-                              ? 0
-                              : (progress + .2).clamp(0, 1),
-                        ),
+                  Center(
+                    child: NeoButton(
+                      label: 'Advance 20%',
+                      onPressed: () => setState(
+                        () => progress = progress >= 1
+                            ? 0
+                            : (progress + .2).clamp(0, 1),
                       ),
                     ),
                   ),

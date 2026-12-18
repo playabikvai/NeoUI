@@ -480,13 +480,12 @@ class _NavigationPageState extends State<NavigationPage> {
                             child: bar,
                           ),
                         ),
-                        brightness: night ? Brightness.dark : theme.brightness,
+                        brightness: night ? Brightness.dark : null,
                         glassColor: night ? const Color(0x98202450) : null,
                         selectedColor: night ? const Color(0xffb9c8ff) : null,
                         onTabChanged: (_) => setState(() {}),
                         minimizeOnScroll: true,
                         barMargin: margin,
-                        backgroundColor: theme.scaffoldBackgroundColor,
                         tabs: [
                           for (final (name, icon, filled) in destinations)
                             NeoTab(

@@ -141,29 +141,27 @@ class _PresentationsState extends State<PresentationsPage> {
                   ),
                 ),
                 const SizedBox(height: 24),
-                NeoButtonSurface(
-                  child: Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: 10,
-                    runSpacing: 10,
-                    children: [
-                      NeoButton(label: 'Alert', onPressed: simpleAlert),
-                      NeoButton(label: 'Delete alert', onPressed: deleteAlert),
-                      NeoButton(
-                        label: 'Alert with field',
-                        onPressed: renameAlert,
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    NeoButton(label: 'Alert', onPressed: simpleAlert),
+                    NeoButton(label: 'Delete alert', onPressed: deleteAlert),
+                    NeoButton(
+                      label: 'Alert with field',
+                      onPressed: renameAlert,
+                    ),
+                    NeoButton(label: 'Action sheet', onPressed: sheet),
+                    Builder(
+                      key: shareKey,
+                      builder: (b) => NeoButton.icon(
+                        icon: Icons.ios_share,
+                        label: 'Share',
+                        onPressed: () => sheet(from: b),
                       ),
-                      NeoButton(label: 'Action sheet', onPressed: sheet),
-                      Builder(
-                        key: shareKey,
-                        builder: (b) => NeoButton.icon(
-                          icon: Icons.ios_share,
-                          label: 'Share',
-                          onPressed: () => sheet(from: b),
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 20),
                 Center(

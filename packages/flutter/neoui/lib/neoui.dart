@@ -1,6 +1,7 @@
 import 'src/engine/liquidum.dart' as liquid;
 
 import 'src/stepper.dart';
+import 'src/style.dart';
 import 'src/presentations.dart';
 export 'src/presentations.dart' show NeoColorBackdrop;
 export 'src/style.dart';
@@ -284,7 +285,8 @@ class NeoButton extends StatelessWidget {
 
   Widget _surface(BuildContext context) {
     final enabled = onPressed != null;
-    final accent = tint ?? Theme.of(context).colorScheme.primary;
+    final theme = NeoTheme.of(context);
+    final accent = tint ?? theme.colors.accentFor(Theme.of(context).brightness);
     final height = _heights[size.index];
     final joined =
         context.findAncestorWidgetOfExactType<NeoGlassButtonGroup>() != null;
@@ -325,13 +327,15 @@ class NeoButton extends StatelessWidget {
           widthFactor: 1,
           child: Text(
             label,
-            style: TextStyle(
-              fontSize: height * .43,
-              color:
-                  (foregroundColor ??
-                          tint ??
-                          Theme.of(context).colorScheme.onSurface)
-                      .withValues(alpha: enabled ? 1 : .42),
+            style: theme.fonts.apply(
+              TextStyle(
+                fontSize: height * .43,
+                color:
+                    (foregroundColor ??
+                            tint ??
+                            Theme.of(context).colorScheme.onSurface)
+                        .withValues(alpha: enabled ? 1 : .42),
+              ),
             ),
           ),
         ),
@@ -396,12 +400,14 @@ class NeoButton extends StatelessWidget {
                 child: Text(
                   label,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: height * (wideProminent ? .33 : .4),
-                    color: fg,
-                    fontWeight: wideProminent
-                        ? FontWeight.w400
-                        : FontWeight.w600,
+                  style: theme.fonts.apply(
+                    TextStyle(
+                      fontSize: height * (wideProminent ? .33 : .4),
+                      color: fg,
+                      fontWeight: wideProminent
+                          ? FontWeight.w400
+                          : FontWeight.w600,
+                    ),
                   ),
                 ),
               ),
@@ -517,6 +523,28 @@ class NeoGlassButtonGroup extends StatelessWidget {
   }
 }
 
+/// Cross-fades a control between its glass and its plain look when the
+/// nearest [NeoTheme] turns glass on or off. Each side keeps the mode it was
+/// built in while it fades.
+class _GlassModeFade extends StatelessWidget {
+  const _GlassModeFade({required this.builder});
+  final WidgetBuilder builder;
+  @override
+  Widget build(BuildContext context) {
+    final enabled = _glass(context);
+    return AnimatedSwitcher(
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 200),
+      child: NeoTheme(
+        key: ValueKey(enabled),
+        glassEnabled: enabled,
+        child: Builder(builder: builder),
+      ),
+    );
+  }
+}
+
 bool _glass(BuildContext context) =>
     glass.LiquidGlassTheme.of(context).supportLiquidGlassOnAndroid;
 
@@ -524,7 +552,8 @@ bool _glass(BuildContext context) =>
 Widget _bridge(BuildContext context, Widget child) => legacy.Theme(
   data: legacy.ThemeData(
     brightness: Theme.of(context).brightness,
-    colorSchemeSeed: Theme.of(context).colorScheme.primary,
+    colorSchemeSeed: NeoTheme.of(context).colors
+        .accentFor(Theme.of(context).brightness),
   ),
   child: legacy.Material(type: legacy.MaterialType.transparency, child: child),
 );
@@ -557,24 +586,26 @@ class NeoSwitch extends StatelessWidget {
   final String? semanticLabel;
 
   @override
-  Widget build(BuildContext context) => _glass(context)
-      ? Semantics(
-          label: semanticLabel,
-          child: GlassToggle(
-            onSettled: onSettled,
-            value: value,
-            onChanged: onChanged,
+  Widget build(BuildContext context) => _GlassModeFade(
+    builder: (context) => _glass(context)
+        ? Semantics(
+            label: semanticLabel,
+            child: GlassToggle(
+              onSettled: onSettled,
+              value: value,
+              onChanged: onChanged,
+            ),
+          )
+        : _bridge(
+            context,
+            cn.CNSwitch(
+              value: value,
+              semanticLabel: semanticLabel,
+              enabled: onChanged != null,
+              onChanged: (v) => onChanged?.call(v),
+            ),
           ),
-        )
-      : _bridge(
-          context,
-          cn.CNSwitch(
-            value: value,
-            semanticLabel: semanticLabel,
-            enabled: onChanged != null,
-            onChanged: (v) => onChanged?.call(v),
-          ),
-        );
+  );
 }
 
 class NeoSlider extends StatelessWidget {
@@ -621,31 +652,33 @@ class NeoSlider extends StatelessWidget {
   final ValueChanged<double>? onChanged;
 
   @override
-  Widget build(BuildContext context) => _glass(context)
-      ? Semantics(
-          label: semanticLabel,
-          child: GlassSlider(
-            restoring: restoring,
-            divisions: divisions,
-            tint: color ?? const Color(0xffffbf00),
-            min: min,
-            max: max,
-            value: value,
-            onChanged: onChanged,
+  Widget build(BuildContext context) => _GlassModeFade(
+    builder: (context) => _glass(context)
+        ? Semantics(
+            label: semanticLabel,
+            child: GlassSlider(
+              restoring: restoring,
+              divisions: divisions,
+              tint: color ?? const Color(0xffffbf00),
+              min: min,
+              max: max,
+              value: value,
+              onChanged: onChanged,
+            ),
+          )
+        : _bridge(
+            context,
+            cn.CNSlider(
+              step: divisions == null ? null : (max - min) / divisions!,
+              min: min,
+              max: max,
+              value: value,
+              semanticLabel: semanticLabel,
+              enabled: onChanged != null,
+              onChanged: (v) => onChanged?.call(v),
+            ),
           ),
-        )
-      : _bridge(
-          context,
-          cn.CNSlider(
-            step: divisions == null ? null : (max - min) / divisions!,
-            min: min,
-            max: max,
-            value: value,
-            semanticLabel: semanticLabel,
-            enabled: onChanged != null,
-            onChanged: (v) => onChanged?.call(v),
-          ),
-        );
+  );
 }
 
 class NeoSegmentedControl extends StatelessWidget {
@@ -664,6 +697,19 @@ class NeoSegmentedControl extends StatelessWidget {
     assert(
       labels.length >= 2 && selectedIndex >= 0 && selectedIndex < labels.length,
     );
+    final fonts = NeoTheme.of(context).fonts;
+    return _GlassModeFade(
+      builder: (context) => DefaultTextStyle.merge(
+        style: TextStyle(
+          fontFamily: fonts.family,
+          fontFamilyFallback: fonts.fallback,
+        ),
+        child: _segments(context),
+      ),
+    );
+  }
+
+  Widget _segments(BuildContext context) {
     if (_glass(context)) {
       return GlassSegmentedControl<int>(
         segments: [
