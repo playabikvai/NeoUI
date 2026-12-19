@@ -27,7 +27,7 @@
   <img src="assests/gifs/navigationlayouts.gif" width="640" alt="پیمایش بین زبانه‌ها">
 </p>
 
-<p dir="ltr"><code>NeoTabBar</code> · <code>NeoTabBarNative</code> · <code>NeoSidebar</code> · <code>NeoTabRail</code> · <code>NeoTabScaffold</code> · <code>NeoToolbar</code> · <code>NeoPageControl</code></p>
+<p dir="ltr"><code>NeoTabBar</code> · <code>NeoTabBarNative</code> · <code>NeoSidebar</code> · <code>NeoTabRail</code> · <code>NeoTabScaffold</code> · <code>NeoToolbar</code> · <code>NeoNavigationBar</code> · <code>NeoPageControl</code></p>
 
 ### دکمه‌ها و کنترل‌ها
 
@@ -135,6 +135,17 @@ NeoToolbar(
     NeoBarItem(label: 'Done', prominent: true, onPressed: done),
   ],
   child: ListView(children: rows),
+)
+```
+
+### NeoNavigationBar
+
+نوار ناوبری یک صفحه برای `appBar` در `Scaffold`، مانند UIKit: عنوان (`title`) در وسط، دکمهٔ بازگشت شیشه‌ای (شِورونی که از جهت متن پیروی می‌کند) که وقتی صفحه قابل بازگشت است نشان داده می‌شود (صفحه را می‌بندد یا `onBack` را صدا می‌زند) و `actions` در انتها. رنگ پس‌زمینهٔ صفحه را نگه می‌دارد و هرگز تغییر رنگ نمی‌دهد؛ وقتی محتوا زیرش پیمایش می‌شود خطی نازک به‌آرامی ظاهر می‌شود و ارتفاعش هرگز تغییر نمی‌کند.
+
+```dart
+Scaffold(
+  appBar: const NeoNavigationBar(title: 'Settings'),
+  body: ListView(children: rows),
 )
 ```
 

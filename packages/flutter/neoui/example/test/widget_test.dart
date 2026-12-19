@@ -429,7 +429,15 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(StretchingOverscrollIndicator), findsNothing);
       }
-      await tester.pageBack();
+      await tester.tap(
+        find
+            .descendant(
+              of: find.byType(NeoNavigationBar),
+              matching: find.byType(NeoButton),
+            )
+            .hitTestable()
+            .first,
+      );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 64));
       expect(
@@ -874,7 +882,15 @@ void main() {
             .where((b) => b.onPressed == null),
         hasLength(10),
       );
-      await tester.pageBack();
+      await tester.tap(
+        find
+            .descendant(
+              of: find.byType(NeoNavigationBar),
+              matching: find.byType(NeoButton),
+            )
+            .hitTestable()
+            .first,
+      );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 80));
       expect(tester.getCenter(find.text('Restore defaults')), homePosition);

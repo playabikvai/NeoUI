@@ -160,7 +160,7 @@ class _MenusState extends State<MenusPage> {
     );
     return RepaintBoundary(
       child: Scaffold(
-        appBar: AppBar(title: const Text('Menus & sheets')),
+        appBar: const NeoNavigationBar(title: 'Menus & sheets'),
         body: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),

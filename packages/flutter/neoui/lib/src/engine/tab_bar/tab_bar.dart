@@ -504,8 +504,41 @@ class _GlassTabBarState extends State<GlassTabBar>
       });
     }
     _held = true;
+    _followMoves();
     _wake();
   }
+
+  // NeoUI: the glass is drawn in screen pixels where the bar was when it
+  // last painted. A list it sits in can scroll it, and a page it is on can
+  // slide, without the bar painting again: the glass would stay where it was
+  // (a bar in a scrolling card drew below its card). So the bar paints again
+  // whenever a scroll view around it scrolls or its page moves.
+  final List<Listenable> _moves = <Listenable>[];
+  void _followMoves() {
+    final List<Listenable> next = <Listenable>[];
+    ScrollableState? scrollable = Scrollable.maybeOf(context);
+    while (scrollable != null) {
+      next.add(scrollable.position);
+      scrollable = Scrollable.maybeOf(scrollable.context);
+    }
+    final ModalRoute<Object?>? route = ModalRoute.of(context);
+    if (route?.animation != null) next.add(route!.animation!);
+    if (route?.secondaryAnimation != null) {
+      next.add(route!.secondaryAnimation!);
+    }
+    if (listEquals(next, _moves)) return;
+    for (final Listenable l in _moves) {
+      l.removeListener(_moved);
+    }
+    _moves
+      ..clear()
+      ..addAll(next);
+    for (final Listenable l in _moves) {
+      l.addListener(_moved);
+    }
+  }
+
+  void _moved() => _frame.notify();
 
   void _configureAppearance() {
     _appearance
@@ -565,6 +598,9 @@ class _GlassTabBarState extends State<GlassTabBar>
 
   @override
   void dispose() {
+    for (final Listenable l in _moves) {
+      l.removeListener(_moved);
+    }
     _searchFocus.removeListener(_focusChanged);
     _ownFocus?.dispose();
     WidgetsBinding.instance.removeObserver(this);

@@ -41,7 +41,7 @@ class _IconsPageState extends State<IconsPage> {
     final shown = icons;
     return NeoColorBackdrop(
       child: Scaffold(
-        appBar: AppBar(title: const Text('Icons')),
+        appBar: const NeoNavigationBar(title: 'Icons'),
         body: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),

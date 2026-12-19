@@ -63,6 +63,8 @@ class _SelectionColumnState extends State<_SelectionColumn>
   Widget build(BuildContext context) {
     final Widget rows = Column(
       mainAxisSize: MainAxisSize.min,
+      // Every row as wide as the bar, so the highlight spans it.
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (int i = 0; i < widget.count; i++)
           SizedBox(height: widget.extent, child: widget.builder(i)),
@@ -172,6 +174,27 @@ class _Stop extends StatelessWidget {
   );
 }
 
+/// A one-line label whose color eases to each new value.
+class _TintedText extends StatelessWidget {
+  const _TintedText(this.text, {required this.color, required this.style});
+  final String text;
+  final Color color;
+  final TextStyle style;
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<Color?>(
+    tween: ColorTween(end: color),
+    duration: NeoAccessibility.of(context)
+        .motion(const Duration(milliseconds: 220)),
+    builder: (context, c, _) => Text(
+      text,
+      maxLines: 1,
+      textAlign: TextAlign.center,
+      overflow: TextOverflow.ellipsis,
+      style: style.copyWith(color: c),
+    ),
+  );
+}
+
 /// An icon whose color eases to each new value.
 class _TintedIcon extends StatelessWidget {
   const _TintedIcon({required this.icon, required this.color, this.size = 22});
@@ -248,14 +271,17 @@ class NeoTabRail extends StatelessWidget {
         unselectedColor ??
         theme.colors.secondary ??
         neoLabel(context).withValues(alpha: .62);
-    final double width = showLabels ? 72 : 60;
-    final double extent = showLabels ? 62 : 52;
+    // iPadOS's rail: a capsule of glass, each stop a rounded highlight
+    // concentric with it, 6pt in, that fits the symbol and its label.
+    final double width = showLabels ? 76 : 60;
+    final double extent = showLabels ? 60 : 52;
+    const double inset = 6;
     return NeoGlassSurface(
       radius: width / 2,
       child: SizedBox(
         width: width,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
+          padding: const EdgeInsets.symmetric(vertical: inset),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -268,9 +294,12 @@ class NeoTabRail extends StatelessWidget {
                 count: items.length,
                 selectedIndex: selectedIndex,
                 extent: extent,
-                radius: (width - 12) / 2,
+                radius: showLabels ? 20 : (width - 2 * inset) / 2,
                 highlight: _highlight(context),
-                inset: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                inset: const EdgeInsets.symmetric(
+                  horizontal: inset,
+                  vertical: 2,
+                ),
                 builder: (i) {
                   final NeoTabItem item = items[i];
                   final bool selected = i == selectedIndex;
@@ -296,17 +325,24 @@ class NeoTabRail extends StatelessWidget {
                           ),
                         ),
                         if (showLabels) ...[
-                          const SizedBox(height: 3),
-                          Text(
-                            item.labelAt(i),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.fonts.apply(
-                              TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w500,
-                                color: color,
-                                decoration: TextDecoration.none,
+                          const SizedBox(height: 4),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: inset + 4,
+                            ),
+                            child: _TintedText(
+                              item.labelAt(i),
+                              color: color,
+                              // The theme's font, as the sidebar's rows (UIKit's
+                              // tab labels: 11pt medium).
+                              style: theme.fonts.apply(
+                                const TextStyle(
+                                  fontSize: 11,
+                                  height: 1.2,
+                                  letterSpacing: .06,
+                                  fontWeight: FontWeight.w500,
+                                  decoration: TextDecoration.none,
+                                ),
                               ),
                             ),
                           ),

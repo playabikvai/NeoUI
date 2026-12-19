@@ -38,6 +38,14 @@ class _NavExtrasState extends State<NavExtrasPage> {
     ),
   ];
 
+  /// The tab bars float 21pt in, as NeoTabScaffold's; a page's own
+  /// content keeps clear of the 62pt bar.
+  static const double barInset = 21, barSpace = barInset + 62;
+
+  Duration motion(int ms) => MediaQuery.disableAnimationsOf(context)
+      ? Duration.zero
+      : Duration(milliseconds: ms);
+
   Widget heading(String text) => Padding(
     padding: const EdgeInsets.fromLTRB(4, 22, 4, 10),
     child: Text(text, style: Theme.of(context).textTheme.titleMedium),
@@ -81,7 +89,7 @@ class _NavExtrasState extends State<NavExtrasPage> {
   Widget build(BuildContext context) {
     return RepaintBoundary(
       child: Scaffold(
-        appBar: AppBar(title: const Text('Navigation extras')),
+        appBar: const NeoNavigationBar(title: 'Navigation extras'),
         body: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720),
@@ -96,47 +104,76 @@ class _NavExtrasState extends State<NavExtrasPage> {
                 ),
                 const SizedBox(height: 12),
                 backdrop(
+                  height: 300,
                   child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    // The sidebar runs the card's height, as iPadOS's; the
+                    // rail is a capsule at its top.
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Padding(
                         padding: const EdgeInsets.all(10),
-                        child: AnimatedSwitcher(
-                          duration: MediaQuery.disableAnimationsOf(context)
-                              ? Duration.zero
-                              : const Duration(milliseconds: 260),
-                          // In from the leading edge, where the bar sits.
-                          transitionBuilder: (child, a) => SlideTransition(
-                            position: a.drive(
-                              Tween(
-                                begin: Offset(
-                                  Directionality.of(context) ==
-                                          TextDirection.rtl
-                                      ? 1.2
-                                      : -1.2,
-                                  0,
-                                ),
-                                end: Offset.zero,
-                              ).chain(CurveTween(curve: Curves.easeOutCubic)),
+                        // The column narrows to the rail and widens to the
+                        // sidebar with the switch, so the page beside it
+                        // moves with them rather than jumping at the end.
+                        child: AnimatedSize(
+                          duration: motion(300),
+                          curve: Curves.easeInOutCubic,
+                          alignment: AlignmentDirectional.centerStart,
+                          clipBehavior: Clip.none,
+                          child: AnimatedSwitcher(
+                            duration: motion(420),
+                            layoutBuilder: (current, previous) => Stack(
+                              alignment: AlignmentDirectional.topStart,
+                              children: [...previous, ?current],
                             ),
-                            child: child,
-                          ),
-                          child: layout == 0
-                              ? NeoSidebar(
-                                  key: const ValueKey('sidebar'),
-                                  title: 'Mail',
-                                  width: 210,
-                                  items: mail,
-                                  selectedIndex: side,
-                                  onSelected: (i) => setState(() => side = i),
-                                )
-                              : NeoTabRail(
-                                  key: const ValueKey('rail'),
-                                  items: mail,
-                                  showLabels: true,
-                                  selectedIndex: side,
-                                  onSelected: (i) => setState(() => side = i),
+                            // Out to the leading edge, where the bars sit, and
+                            // the other in from it once the first has mostly
+                            // gone (glass can't fade, so it slides).
+                            transitionBuilder: (child, a) => SlideTransition(
+                              position: a.drive(
+                                Tween(
+                                  begin: Offset(
+                                    Directionality.of(context) ==
+                                            TextDirection.rtl
+                                        ? 1.2
+                                        : -1.2,
+                                    0,
+                                  ),
+                                  end: Offset.zero,
+                                ).chain(
+                                  CurveTween(
+                                    curve: const Interval(
+                                      .35,
+                                      1,
+                                      curve: Curves.easeOutCubic,
+                                    ),
+                                  ),
                                 ),
+                              ),
+                              child: child,
+                            ),
+                            child: layout == 0
+                                ? NeoSidebar(
+                                    key: const ValueKey('sidebar'),
+                                    title: 'Mail',
+                                    width: 210,
+                                    items: mail,
+                                    selectedIndex: side,
+                                    onSelected: (i) => setState(() => side = i),
+                                  )
+                                : Align(
+                                    key: const ValueKey('rail'),
+                                    alignment: AlignmentDirectional.topStart,
+                                    widthFactor: 1,
+                                    child: NeoTabRail(
+                                      items: mail,
+                                      showLabels: true,
+                                      selectedIndex: side,
+                                      onSelected: (i) =>
+                                          setState(() => side = i),
+                                    ),
+                                  ),
+                          ),
                         ),
                       ),
                       Expanded(child: pageLabel(mail[side].label!)),
@@ -145,14 +182,19 @@ class _NavExtrasState extends State<NavExtrasPage> {
                 ),
                 heading('Native tab bar'),
                 backdrop(
-                  height: 220,
+                  height: 240,
                   child: Stack(
                     children: [
-                      pageLabel(tabs[native].label!),
+                      Positioned.fill(
+                        bottom: barSpace,
+                        child: pageLabel(tabs[native].label!),
+                      ),
+                      // Floated as NeoTabScaffold floats its bar: 21pt
+                      // from the sides and bottom.
                       Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: 8,
+                        left: barInset,
+                        right: barInset,
+                        bottom: barInset,
                         child: NeoTabBarNative(
                           items: tabs,
                           selectedIndex: native,
@@ -173,45 +215,49 @@ class _NavExtrasState extends State<NavExtrasPage> {
                 ),
                 heading('Route observer'),
                 backdrop(
-                  height: 300,
+                  height: 320,
                   child: Stack(
                     children: [
                       Navigator(
                         key: inner,
                         observers: [routes],
                         onGenerateRoute: (_) => PageRouteBuilder<void>(
-                          pageBuilder: (_, _, _) => Center(
-                            child: NeoButton(
-                              label: 'Open detail',
-                              style: NeoButtonStyle.prominentGlass,
-                              onPressed: () => inner.currentState!.push(
-                                PageRouteBuilder<void>(
-                                  transitionDuration: const Duration(
-                                    milliseconds: 340,
-                                  ),
-                                  reverseTransitionDuration: const Duration(
-                                    milliseconds: 260,
-                                  ),
-                                  transitionsBuilder: (_, a, _, child) =>
-                                      SlideTransition(
-                                        position: a.drive(
-                                          Tween(
-                                            begin: const Offset(1, 0),
-                                            end: Offset.zero,
-                                          ).chain(
-                                            CurveTween(
-                                              curve: Curves.easeOutCubic,
+                          pageBuilder: (_, _, _) => Padding(
+                            padding: const EdgeInsets.only(bottom: barSpace),
+                            child: Center(
+                              child: NeoButton(
+                                label: 'Open detail',
+                                style: NeoButtonStyle.prominentGlass,
+                                onPressed: () => inner.currentState!.push(
+                                  PageRouteBuilder<void>(
+                                    transitionDuration: const Duration(
+                                      milliseconds: 340,
+                                    ),
+                                    reverseTransitionDuration: const Duration(
+                                      milliseconds: 260,
+                                    ),
+                                    transitionsBuilder: (_, a, _, child) =>
+                                        SlideTransition(
+                                          position: a.drive(
+                                            Tween(
+                                              begin: const Offset(1, 0),
+                                              end: Offset.zero,
+                                            ).chain(
+                                              CurveTween(
+                                                curve: Curves.easeOutCubic,
+                                              ),
                                             ),
                                           ),
+                                          child: child,
                                         ),
-                                        child: child,
-                                      ),
-                                  pageBuilder: (c, _, _) => ColoredBox(
-                                    color: Theme.of(c).colorScheme.surface,
-                                    child: Center(
-                                      child: NeoButton(
-                                        label: 'Back',
-                                        onPressed: () => Navigator.of(c).pop(),
+                                    pageBuilder: (c, _, _) => ColoredBox(
+                                      color: Theme.of(c).colorScheme.surface,
+                                      child: Center(
+                                        child: NeoButton(
+                                          label: 'Back',
+                                          onPressed: () =>
+                                              Navigator.of(c).pop(),
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -222,9 +268,9 @@ class _NavExtrasState extends State<NavExtrasPage> {
                         ),
                       ),
                       Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: 8,
+                        left: barInset,
+                        right: barInset,
+                        bottom: barInset,
                         child: NeoTabBar(
                           items: tabs,
                           selectedIndex: routed,

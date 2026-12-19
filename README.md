@@ -25,7 +25,7 @@ Names are provisional. Platform availability will be documented after testing.
   <img src="assests/gifs/navigationlayouts.gif" width="640" alt="Tab navigation">
 </p>
 
-<p dir="ltr"><code>NeoTabBar</code> · <code>NeoTabBarNative</code> · <code>NeoSidebar</code> · <code>NeoTabRail</code> · <code>NeoTabScaffold</code> · <code>NeoToolbar</code> · <code>NeoPageControl</code></p>
+<p dir="ltr"><code>NeoTabBar</code> · <code>NeoTabBarNative</code> · <code>NeoSidebar</code> · <code>NeoTabRail</code> · <code>NeoTabScaffold</code> · <code>NeoToolbar</code> · <code>NeoNavigationBar</code> · <code>NeoPageControl</code></p>
 
 ### Buttons & controls
 
@@ -133,6 +133,17 @@ NeoToolbar(
     NeoBarItem(label: 'Done', prominent: true, onPressed: done),
   ],
   child: ListView(children: rows),
+)
+```
+
+### NeoNavigationBar
+
+A page's navigation bar for a `Scaffold`'s `appBar`, as UIKit's: a centered `title`, a glass back button (a chevron that follows the text direction) shown when the page can be popped (it pops, or calls `onBack`), and `actions` at the trailing end. It keeps the page's background, so it never changes color; when content scrolls under it a hairline eases in, and its height never changes.
+
+```dart
+Scaffold(
+  appBar: const NeoNavigationBar(title: 'Settings'),
+  body: ListView(children: rows),
 )
 ```
 

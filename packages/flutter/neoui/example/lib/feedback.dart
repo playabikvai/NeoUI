@@ -82,7 +82,7 @@ class _FeedbackState extends State<FeedbackPage> {
     final scheme = Theme.of(context).colorScheme;
     return RepaintBoundary(
       child: Scaffold(
-        appBar: AppBar(title: const Text('Feedback & progress')),
+        appBar: const NeoNavigationBar(title: 'Feedback & progress'),
         body: NeoAccessibility(
           reduceMotion: reduceMotion ? true : null,
           reduceTransparency: reduceTransparency ? true : null,

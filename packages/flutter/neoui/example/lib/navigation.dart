@@ -382,7 +382,7 @@ class _NavigationPageState extends State<NavigationPage> {
         ),
       ),
       child: Scaffold(
-        appBar: AppBar(title: const Text('Navigation')),
+        appBar: const NeoNavigationBar(title: 'Navigation'),
         body: Column(
           children: [
             Padding(

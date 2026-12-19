@@ -62,7 +62,7 @@ class _ControlsState extends State<ControlsPage> {
   @override
   Widget build(BuildContext context) => NeoColorBackdrop(
     child: Scaffold(
-      appBar: AppBar(title: const Text('Controls')),
+      appBar: const NeoNavigationBar(title: 'Controls'),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 480),

@@ -887,7 +887,7 @@ void renderScreens() {
             child: NeoTheme(
               fonts: galleryFonts,
               child: Scaffold(
-                appBar: AppBar(title: const Text('نئو یو‌آی')),
+                appBar: const NeoNavigationBar(title: 'نئو یو‌آی'),
                 body: ListView(
                   padding: const EdgeInsets.all(16),
                   children: [

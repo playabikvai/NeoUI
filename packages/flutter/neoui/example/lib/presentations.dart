@@ -97,7 +97,7 @@ class _PresentationsState extends State<PresentationsPage> {
         : const Duration(milliseconds: 220);
     return RepaintBoundary(
       child: Scaffold(
-        appBar: AppBar(title: const Text('Search & alerts')),
+        appBar: const NeoNavigationBar(title: 'Search & alerts'),
         body: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),

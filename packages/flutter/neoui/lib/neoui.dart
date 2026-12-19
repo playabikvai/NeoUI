@@ -15,6 +15,7 @@ export 'src/sheets.dart';
 export 'src/date_picker.dart';
 export 'src/scroll_edge.dart';
 export 'src/toolbar.dart';
+export 'src/navigation_bar.dart';
 export 'src/accessibility.dart' show NeoAccessibility, NeoAccessibilityData;
 export 'src/toast.dart';
 export 'src/progress.dart';
