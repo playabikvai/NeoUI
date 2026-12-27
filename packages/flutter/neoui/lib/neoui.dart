@@ -1,13 +1,38 @@
-import 'package:liquidum/liquidum.dart' as liquid;
+import 'src/engine/liquidum.dart' as liquid;
 
 import 'src/stepper.dart';
+import 'src/style.dart';
 import 'src/presentations.dart';
 export 'src/presentations.dart' show NeoColorBackdrop;
+export 'src/style.dart';
+export 'src/tabs.dart';
+export 'src/crisp_icon.dart';
+export 'src/neo_icon.dart';
+export 'src/dialogs.dart';
+export 'src/search_bar.dart';
+export 'src/menus.dart' hide neoMenuItems;
+export 'src/sheets.dart';
+export 'src/date_picker.dart';
+export 'src/scroll_edge.dart';
+export 'src/toolbar.dart';
+export 'src/navigation_bar.dart';
+export 'src/accessibility.dart' show NeoAccessibility, NeoAccessibilityData;
+export 'src/toast.dart';
+export 'src/progress.dart';
+export 'src/gauge.dart';
+export 'src/page_control.dart';
+export 'src/floating_island.dart';
+export 'src/side_navigation.dart';
+export 'src/tab_native.dart';
 
 import 'src/button_motion.dart';
 
 import 'package:flutter/foundation.dart'
-    show defaultTargetPlatform, TargetPlatform;
+    show
+        defaultTargetPlatform,
+        TargetPlatform,
+        LicenseEntryWithLineBreaks,
+        LicenseRegistry;
 
 import 'src/segments.dart';
 import "src/glass_toggle.dart";
@@ -24,31 +49,56 @@ import 'package:material_ui/material_ui.dart';
 abstract final class NeoCore {
   static Future<void> initialize() async {
     WidgetsFlutterBinding.ensureInitialized();
+    // NeoIcon's outlines are Font Awesome Free icons (CC BY 4.0); credit
+    // them on the app's license page.
+    LicenseRegistry.addLicense(
+      () => Stream.value(
+        const LicenseEntryWithLineBreaks(
+          ['NeoIcon (Font Awesome Free)'],
+          'Font Awesome Free 6.7.2 icons by Fonticons, Inc. '
+          '(https://fontawesome.com), licensed under CC BY 4.0 '
+          '(https://fontawesome.com/license/free). Solid and regular '
+          'styles only; no brand icons.',
+        ),
+      ),
+    );
+    // The glass engine is adapted from Liquidum (MIT); keep its notice.
+    LicenseRegistry.addLicense(
+      () => Stream.value(
+        const LicenseEntryWithLineBreaks(
+          ['NeoUI glass engine (Liquidum)'],
+          'Adapted from Liquidum 1.1.0 '
+          '(https://github.com/mohamedalsamrai/liquidum).\n\n'
+          'MIT License\n\n'
+          'Copyright (c) 2026 Mohammed AL-Samarraie\n\n'
+          'Permission is hereby granted, free of charge, to any person '
+          'obtaining a copy of this software and associated documentation '
+          'files (the "Software"), to deal in the Software without '
+          'restriction, including without limitation the rights to use, '
+          'copy, modify, merge, publish, distribute, sublicense, and/or sell '
+          'copies of the Software, and to permit persons to whom the '
+          'Software is furnished to do so, subject to the following '
+          'conditions:\n\n'
+          'The above copyright notice and this permission notice shall be '
+          'included in all copies or substantial portions of the Software.'
+          '\n\n'
+          'THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, '
+          'EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF '
+          'MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND '
+          'NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT '
+          'HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, '
+          'WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, '
+          'OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER '
+          'DEALINGS IN THE SOFTWARE.',
+        ),
+      ),
+    );
     await Future.wait([
       glass.AdaptiveLiquidGlass.initialize(supportLiquidGlassOnAndroid: true),
       liquid.Glass.precache(),
       liquid.GlassTabBar.precache(),
     ]);
   }
-}
-
-/// Place above the surfaces and controls that share a rendering preference.
-/// The host MaterialApp owns color, typography and brightness.
-class NeoTheme extends StatelessWidget {
-  const NeoTheme({super.key, required this.child, this.glassEnabled = true});
-  final Widget child;
-  final bool glassEnabled;
-
-  @override
-  Widget build(BuildContext context) => glass.LiquidGlassTheme(
-    data: glass.LiquidGlassThemeData(
-      supportLiquidGlassOnAndroid: glassEnabled,
-      defaultMode: glassEnabled
-          ? glass.GlassRenderMode.auto
-          : glass.GlassRenderMode.material,
-    ),
-    child: child,
-  );
 }
 
 class NeoGlassContainer extends StatelessWidget {
@@ -236,7 +286,8 @@ class NeoButton extends StatelessWidget {
 
   Widget _surface(BuildContext context) {
     final enabled = onPressed != null;
-    final accent = tint ?? Theme.of(context).colorScheme.primary;
+    final theme = NeoTheme.of(context);
+    final accent = tint ?? theme.colors.accentFor(Theme.of(context).brightness);
     final height = _heights[size.index];
     final joined =
         context.findAncestorWidgetOfExactType<NeoGlassButtonGroup>() != null;
@@ -277,13 +328,15 @@ class NeoButton extends StatelessWidget {
           widthFactor: 1,
           child: Text(
             label,
-            style: TextStyle(
-              fontSize: height * .43,
-              color:
-                  (foregroundColor ??
-                          tint ??
-                          Theme.of(context).colorScheme.onSurface)
-                      .withValues(alpha: enabled ? 1 : .42),
+            style: theme.fonts.apply(
+              TextStyle(
+                fontSize: height * .43,
+                color:
+                    (foregroundColor ??
+                            tint ??
+                            Theme.of(context).colorScheme.onSurface)
+                        .withValues(alpha: enabled ? 1 : .42),
+              ),
             ),
           ),
         ),
@@ -348,12 +401,14 @@ class NeoButton extends StatelessWidget {
                 child: Text(
                   label,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: height * (wideProminent ? .33 : .4),
-                    color: fg,
-                    fontWeight: wideProminent
-                        ? FontWeight.w400
-                        : FontWeight.w600,
+                  style: theme.fonts.apply(
+                    TextStyle(
+                      fontSize: height * (wideProminent ? .33 : .4),
+                      color: fg,
+                      fontWeight: wideProminent
+                          ? FontWeight.w400
+                          : FontWeight.w600,
+                    ),
                   ),
                 ),
               ),
@@ -469,14 +524,40 @@ class NeoGlassButtonGroup extends StatelessWidget {
   }
 }
 
+/// Cross-fades a control between its glass and its plain look when the
+/// nearest [NeoTheme] turns glass on or off. Each side keeps the mode it was
+/// built in while it fades.
+class _GlassModeFade extends StatelessWidget {
+  const _GlassModeFade({required this.builder});
+  final WidgetBuilder builder;
+  @override
+  Widget build(BuildContext context) {
+    final enabled = _glass(context);
+    return AnimatedSwitcher(
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 200),
+      child: NeoTheme(
+        key: ValueKey(enabled),
+        glassEnabled: enabled,
+        child: Builder(builder: builder),
+      ),
+    );
+  }
+}
+
 bool _glass(BuildContext context) =>
     glass.LiquidGlassTheme.of(context).supportLiquidGlassOnAndroid;
 
+// Glass off on iOS and macOS: the system's own controls. Elsewhere the
+// controls stay NeoUI's, which draw without glass themselves (see
+// NeoTheme.glassEnabled): this bridge is never used on Android.
 // The legacy controls cannot see material_ui's Material or Theme.
 Widget _bridge(BuildContext context, Widget child) => legacy.Theme(
   data: legacy.ThemeData(
     brightness: Theme.of(context).brightness,
-    colorSchemeSeed: Theme.of(context).colorScheme.primary,
+    colorSchemeSeed: NeoTheme.of(context).colors
+        .accentFor(Theme.of(context).brightness),
   ),
   child: legacy.Material(type: legacy.MaterialType.transparency, child: child),
 );
@@ -509,24 +590,26 @@ class NeoSwitch extends StatelessWidget {
   final String? semanticLabel;
 
   @override
-  Widget build(BuildContext context) => _glass(context)
-      ? Semantics(
-          label: semanticLabel,
-          child: GlassToggle(
-            onSettled: onSettled,
-            value: value,
-            onChanged: onChanged,
+  Widget build(BuildContext context) => _GlassModeFade(
+    builder: (context) => _glass(context) || !_apple
+        ? Semantics(
+            label: semanticLabel,
+            child: GlassToggle(
+              onSettled: onSettled,
+              value: value,
+              onChanged: onChanged,
+            ),
+          )
+        : _bridge(
+            context,
+            cn.CNSwitch(
+              value: value,
+              semanticLabel: semanticLabel,
+              enabled: onChanged != null,
+              onChanged: (v) => onChanged?.call(v),
+            ),
           ),
-        )
-      : _bridge(
-          context,
-          cn.CNSwitch(
-            value: value,
-            semanticLabel: semanticLabel,
-            enabled: onChanged != null,
-            onChanged: (v) => onChanged?.call(v),
-          ),
-        );
+  );
 }
 
 class NeoSlider extends StatelessWidget {
@@ -557,9 +640,13 @@ class NeoSlider extends StatelessWidget {
     this.semanticLabel,
     this.divisions,
     this.restoring = false,
+    this.color,
   }) : assert(divisions == null || divisions > 0),
        assert(min < max),
        assert(value >= min && value <= max);
+
+  /// The filled part of the track; NeoUI's amber when null.
+  final Color? color;
   final bool restoring;
   final int? divisions;
   final double value;
@@ -569,31 +656,33 @@ class NeoSlider extends StatelessWidget {
   final ValueChanged<double>? onChanged;
 
   @override
-  Widget build(BuildContext context) => _glass(context)
-      ? Semantics(
-          label: semanticLabel,
-          child: GlassSlider(
-            restoring: restoring,
-            divisions: divisions,
-            tint: const Color(0xffffbf00),
-            min: min,
-            max: max,
-            value: value,
-            onChanged: onChanged,
+  Widget build(BuildContext context) => _GlassModeFade(
+    builder: (context) => _glass(context) || !_apple
+        ? Semantics(
+            label: semanticLabel,
+            child: GlassSlider(
+              restoring: restoring,
+              divisions: divisions,
+              tint: color ?? const Color(0xffffbf00),
+              min: min,
+              max: max,
+              value: value,
+              onChanged: onChanged,
+            ),
+          )
+        : _bridge(
+            context,
+            cn.CNSlider(
+              step: divisions == null ? null : (max - min) / divisions!,
+              min: min,
+              max: max,
+              value: value,
+              semanticLabel: semanticLabel,
+              enabled: onChanged != null,
+              onChanged: (v) => onChanged?.call(v),
+            ),
           ),
-        )
-      : _bridge(
-          context,
-          cn.CNSlider(
-            step: divisions == null ? null : (max - min) / divisions!,
-            min: min,
-            max: max,
-            value: value,
-            semanticLabel: semanticLabel,
-            enabled: onChanged != null,
-            onChanged: (v) => onChanged?.call(v),
-          ),
-        );
+  );
 }
 
 class NeoSegmentedControl extends StatelessWidget {
@@ -612,7 +701,20 @@ class NeoSegmentedControl extends StatelessWidget {
     assert(
       labels.length >= 2 && selectedIndex >= 0 && selectedIndex < labels.length,
     );
-    if (_glass(context)) {
+    final fonts = NeoTheme.of(context).fonts;
+    return _GlassModeFade(
+      builder: (context) => DefaultTextStyle.merge(
+        style: TextStyle(
+          fontFamily: fonts.family,
+          fontFamilyFallback: fonts.fallback,
+        ),
+        child: _segments(context),
+      ),
+    );
+  }
+
+  Widget _segments(BuildContext context) {
+    if (_glass(context) || !_apple) {
       return GlassSegmentedControl<int>(
         segments: [
           for (var i = 0; i < labels.length; i++)
@@ -811,10 +913,3 @@ class NeoPopUpButton<T extends Object> extends StatelessWidget {
           );
   }
 }
-
-/// Liquidum's full tab APIs, including independent navigation stacks.
-typedef NeoTabBar = liquid.GlassTabBar;
-typedef NeoTabItem = liquid.GlassTabItem;
-typedef NeoTabScaffold = liquid.GlassTabScaffold;
-typedef NeoTab = liquid.GlassTab;
-typedef NeoTabController = liquid.GlassTabController;

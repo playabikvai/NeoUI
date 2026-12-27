@@ -4,7 +4,10 @@ on:
     branches: [build/android-firebase]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
+env:
+  # Side-by-side demo package and name until the signing key is in Secrets.
+  NEOUI_DEMO: 'true'
 jobs:
   android:
     runs-on: ubuntu-latest
@@ -28,8 +31,16 @@ jobs:
               config = json.loads(raw if raw.startswith("{") else base64.b64decode(raw))
           except Exception:
               raise SystemExit("Invalid Firebase JSON")
-          if not any(c.get("client_info", {}).get("android_client_info", {}).get("package_name") == "dev.neoui.app" for c in config.get("client", [])):
+          clients = config.get("client", [])
+          main = next((c for c in clients if c.get("client_info", {}).get("android_client_info", {}).get("package_name") == "dev.neoui.app"), None)
+          if main is None:
               raise SystemExit("Register dev.neoui.app in Firebase and update GOOGLE_SERVICES_JSON")
+          # The demo build (NEOUI_DEMO) uses dev.neoui.app.demo; reuse the main
+          # client for it until it is registered in Firebase.
+          if os.environ.get("NEOUI_DEMO") == "true" and not any(c.get("client_info", {}).get("android_client_info", {}).get("package_name") == "dev.neoui.app.demo" for c in clients):
+              demo = json.loads(json.dumps(main))
+              demo["client_info"]["android_client_info"]["package_name"] = "dev.neoui.app.demo"
+              clients.append(demo)
           pathlib.Path("android/app/google-services.json").write_text(json.dumps(config))
           PY
       - uses: actions/setup-java@v4
@@ -47,3 +58,31 @@ jobs:
           name: NeoUI-arm64
           path: packages/flutter/neoui/example/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
+      - name: Publish GitHub release
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^version: \([^+]*\).*/\1/p' pubspec.yaml)
+          suffix=""; label=""
+          if [ "$NEOUI_DEMO" = true ]; then suffix="-demo"; label=" (Demo)"; fi
+          apk="NeoUI-v${version}${suffix}-arm64.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "$apk"
+          tag="v${version}"; title="NeoUI v${version}${label} (Android arm64)"
+          notes="Android arm64 preview built from ${GITHUB_REF_NAME} at ${GITHUB_SHA::7}."
+          # A demo build carries the runner's temporary key, a new one every
+          # run. It is never published: an APK with that key installed on a
+          # phone blocks every later update (Android refuses an update signed
+          # with another key). It stays a workflow artifact only, is signed
+          # with the stable demo key outside GitHub, and only then published
+          # as v<version> (attach-signed-apk.yml).
+          if [ "$NEOUI_DEMO" = true ]; then
+            echo "Demo build: kept as the NeoUI-arm64 artifact, not published."
+            exit 0
+          fi
+          gh release create "$tag" "$apk" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --prerelease \
+            --title "$title" \
+            --notes "$notes"

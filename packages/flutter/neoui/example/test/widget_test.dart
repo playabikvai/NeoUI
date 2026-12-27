@@ -1,4 +1,4 @@
-import 'package:liquidum/liquidum.dart' as liquid;
+import 'package:neoui/src/engine/liquidum.dart' as liquid;
 
 import "package:neoui/src/moving_lens.dart";
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +7,157 @@ import 'package:neoui_gallery/main.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  testWidgets('a new tab count never crossfades a tab from another icon', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    const icons = [
+      (Icons.camera_alt_outlined, Icons.camera_alt),
+      (Icons.videocam_outlined, Icons.videocam),
+      (Icons.mic_none, Icons.mic),
+      (Icons.star_border, Icons.star),
+    ];
+    Widget bar(int count) => MaterialApp(
+      home: Scaffold(
+        body: Align(
+          alignment: Alignment.bottomCenter,
+          child: liquid.GlassTabBar(
+            selectedIndex: 0,
+            onSelected: (_) {},
+            items: [
+              for (final (normal, filled) in icons.take(count))
+                liquid.GlassTabItem(
+                  icon: Icon(normal),
+                  selectedIcon: Icon(filled),
+                  label: 'Tab',
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(bar(3));
+    await tester.pumpAndSettle();
+    final int filledVideo = find.byIcon(Icons.videocam).evaluate().length;
+    await tester.pumpWidget(bar(4));
+    for (var f = 0; f < 20; f++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(find.byIcon(Icons.videocam).evaluate().length, filledVideo);
+    }
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(bar(3));
+    for (var f = 0; f < 20; f++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(
+        find.byIcon(Icons.videocam).evaluate().length,
+        lessThanOrEqualTo(filledVideo),
+      );
+    }
+  });
+
+  testWidgets('reversing the tabs into RTL never crossfades another icon', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    const icons = [
+      (Icons.camera_alt, 'Photo'),
+      (Icons.videocam, 'Video'),
+      (Icons.mic, 'Audio'),
+      (Icons.star, 'Stars'),
+    ];
+    // The studio's leading action button: the list reversed, the bar in RTL.
+    Widget bar(bool leading) {
+      final items = [
+        for (final (icon, label) in icons)
+          liquid.GlassTabItem(icon: Icon(icon), label: label),
+      ];
+      return MaterialApp(
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: Directionality(
+              textDirection: leading ? TextDirection.rtl : TextDirection.ltr,
+              child: liquid.GlassTabBar(
+                selectedIndex: leading ? 3 : 0,
+                onSelected: (_) {},
+                search: const liquid.GlassTabItem(
+                  icon: Icon(Icons.search),
+                  label: 'Search',
+                ),
+                items: leading ? items.reversed.toList() : items,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    await tester.pumpWidget(bar(false));
+    await tester.pumpAndSettle();
+    final base = {
+      for (final (icon, _) in icons) icon: find.byIcon(icon).evaluate().length,
+    };
+    for (final leading in [true, false]) {
+      await tester.pumpWidget(bar(leading));
+      for (var f = 0; f < 20; f++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        for (final (icon, _) in icons) {
+          expect(find.byIcon(icon).evaluate().length, base[icon]);
+        }
+      }
+      await tester.pumpAndSettle();
+    }
+  });
+
+  testWidgets('the held search circle swells with its symbol and lets go', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    var searched = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: liquid.GlassTabBar(
+              selectedIndex: 0,
+              onSelected: (i) => searched += i == 2 ? 1 : 0,
+              search: const liquid.GlassTabItem(
+                icon: Icon(Icons.search),
+                label: 'Search',
+              ),
+              items: const [
+                liquid.GlassTabItem(icon: Icon(Icons.home), label: 'Home'),
+                liquid.GlassTabItem(icon: Icon(Icons.star), label: 'Stars'),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final Offset at = tester.getCenter(find.byIcon(Icons.search));
+    final gesture = await tester.startGesture(at);
+    for (var f = 0; f < 20; f++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await gesture.moveBy(const Offset(0, -30));
+    for (var f = 0; f < 10; f++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await gesture.moveBy(const Offset(0, 30));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(searched, 1);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Navigation resets pages and separates the bar studio', (
     tester,
   ) async {
@@ -27,20 +178,35 @@ void main() {
       await tester.pump(const Duration(milliseconds: 16));
     }
     expect(entry, findsOneWidget);
+    double travel(Finder f) =>
+        tester.widget<Transform>(f).transform.getTranslation().y;
     await tester.pump(const Duration(milliseconds: 300));
-    expect(tester.widget<Opacity>(entry).opacity, inExclusiveRange(0, 1));
+    expect(travel(entry), greaterThan(0));
     await tester.pumpAndSettle();
-    expect(tester.widget<Opacity>(entry).opacity, 1);
-    final bar = find.byType(NeoTabBar);
+    expect(travel(entry), 0);
+    // Liquidum's glass must not sit in a save layer (an Opacity at 1 adds
+    // none).
+    expect(
+      tester
+          .widgetList<Opacity>(
+            find.ancestor(
+              of: find.byType(liquid.GlassTabBar),
+              matching: find.byType(Opacity),
+            ),
+          )
+          .every((o) => o.opacity == 1),
+      isTrue,
+    );
+    final bar = find.byType(liquid.GlassTabBar);
     expect(find.byType(NeoTabScaffold), findsOneWidget);
     expect(bar, findsOneWidget);
     final list = find.byKey(const ValueKey('Explore'));
     await tester.drag(list, const Offset(0, -170));
     await tester.pumpAndSettle();
-    expect(tester.widget<NeoTabBar>(bar).minimized, isTrue);
+    expect(tester.widget<liquid.GlassTabBar>(bar).minimized, isTrue);
     await tester.drag(list, const Offset(0, 55));
     await tester.pumpAndSettle();
-    expect(tester.widget<NeoTabBar>(bar).minimized, isFalse);
+    expect(tester.widget<liquid.GlassTabBar>(bar).minimized, isFalse);
     final y = tester.getTopLeft(find.text('Iris')).dy;
     Future<void> select(int index) async {
       final rect = tester.getRect(bar);
@@ -48,7 +214,7 @@ void main() {
         Offset(rect.left + rect.width * (index + .5) / 3, rect.center.dy),
       );
       await tester.pumpAndSettle();
-      expect(tester.widget<NeoTabBar>(bar).selectedIndex, index);
+      expect(tester.widget<liquid.GlassTabBar>(bar).selectedIndex, index);
     }
 
     await select(1);
@@ -66,24 +232,27 @@ void main() {
     expect(find.text('Tap Explore again to return'), findsNothing);
     await select(1);
     expect(find.text('Tap Day again to return'), findsNothing);
-    expect(tester.widget<NeoTabBar>(bar).glassColor, isNull);
+    expect(tester.widget<liquid.GlassTabBar>(bar).glassColor, isNull);
     await select(2);
-    expect(tester.widget<NeoTabBar>(bar).glassColor, isNotNull);
-    expect(tester.widget<NeoTabBar>(bar).labelStyle?.fontSize, 12);
+    expect(tester.widget<liquid.GlassTabBar>(bar).glassColor, isNotNull);
+    expect(tester.widget<liquid.GlassTabBar>(bar).labelStyle?.fontSize, 12);
     await tester.tap(find.text('Tab bar'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 120));
-    expect(find.byType(NeoTabBar), findsNWidgets(2));
+    expect(find.byType(liquid.GlassTabBar), findsNWidgets(2));
     for (int i = 0; i < 10; i++) {
-      final layers = tester.widgetList<Opacity>(
-        find.byKey(const ValueKey('bar-fade')),
+      expect(
+        find.ancestor(
+          of: find.byType(liquid.GlassTabBar),
+          matching: find.byType(ImageFiltered),
+        ),
+        findsNothing,
       );
-      expect(layers.where((w) => w.opacity > 0).length, lessThanOrEqualTo(1));
       await tester.pump(const Duration(milliseconds: 16));
     }
     await tester.pumpAndSettle();
     expect(find.byType(NeoTabScaffold), findsNothing);
-    expect(tester.widget<NeoTabBar>(bar).selectedIndex, 0);
+    expect(tester.widget<liquid.GlassTabBar>(bar).selectedIndex, 0);
     expect(find.text('Tab bar studio'), findsOneWidget);
     await select(1);
     expect(find.textContaining('Selections: 1'), findsOneWidget);
@@ -91,7 +260,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byType(NeoSwitch).last);
     await tester.pumpAndSettle();
-    final search = find.byKey(const ValueKey('nav-action-0'));
+    final search = find.bySemanticsLabel('Search tabs');
     expect(search, findsOneWidget);
     await tester.tap(find.text('Left'));
     await tester.pumpAndSettle();
@@ -102,7 +271,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byType(ListTile).first);
     await tester.pumpAndSettle();
-    expect(tester.widget<NeoTabBar>(bar).selectedIndex, 0);
+    expect(tester.widget<liquid.GlassTabBar>(bar).selectedIndex, 0);
     await tester.tap(find.text('Right'));
     await tester.pumpAndSettle();
     expect(tester.getCenter(bar).dx, greaterThan(tester.getCenter(search).dx));
@@ -117,17 +286,26 @@ void main() {
       await tester.tap(find.text(name).first);
       await tester.pumpAndSettle();
       await tester.tapAt(
-        tester.getCenter(find.byKey(ValueKey('nav-action-$index'))),
+        tester.getCenter(
+          find.bySemanticsLabel(
+            const [
+              'Search tabs',
+              'Add tab',
+              'Next tab',
+              'Reset settings',
+            ][index],
+          ),
+        ),
       );
       await tester.pumpAndSettle();
     }
 
     await action(1, 'Add');
-    expect(tester.widget<NeoTabBar>(bar).items.length, 3);
+    expect(tester.widget<liquid.GlassTabBar>(bar).items.length, 3);
     await action(2, 'Next');
-    expect(tester.widget<NeoTabBar>(bar).selectedIndex, 0);
+    expect(tester.widget<liquid.GlassTabBar>(bar).selectedIndex, 0);
     await action(3, 'Reset');
-    expect(find.byKey(const ValueKey('nav-action-3')), findsNothing);
+    expect(find.bySemanticsLabel('Reset settings'), findsNothing);
     for (final count in ["5", "2", "4", "3"]) {
       await tester.tap(find.text(count).first);
       await tester.pump();
@@ -135,11 +313,11 @@ void main() {
       expect(bar, findsOneWidget);
     }
     await tester.pumpAndSettle();
-    expect(tester.widget<NeoTabBar>(bar).items.length, 3);
+    expect(tester.widget<liquid.GlassTabBar>(bar).items.length, 3);
     await tester.pumpAndSettle();
     await tester.tap(find.text('5'));
     await tester.pumpAndSettle();
-    expect(tester.widget<NeoTabBar>(bar).items.length, 5);
+    expect(tester.widget<liquid.GlassTabBar>(bar).items.length, 5);
     await tester.tap(find.byType(NeoSwitch).last);
     await tester.pumpAndSettle();
     for (final pos in ['Right', 'Left', 'Center']) {
@@ -158,6 +336,17 @@ void main() {
     }
     await tester.tap(find.byType(NeoSwitch).last);
     await tester.pumpAndSettle();
+    // Four or more tabs fill the width, as UIKit's bar does: Position has
+    // nothing to move.
+    final full = tester.getRect(bar);
+    await tester.tap(find.text('Left'));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(bar), full);
+    await tester.tap(find.text('Center'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('3').first);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(bar).width, lessThan(full.width));
     final center = tester.getCenter(bar).dx;
     await tester.tap(find.text('Left'));
     await tester.pumpAndSettle();
@@ -167,17 +356,20 @@ void main() {
     expect(tester.getCenter(bar).dx, greaterThan(center));
     await tester.tap(find.byType(NeoSwitch).first);
     await tester.pumpAndSettle();
-    expect(tester.widget<NeoTabBar>(bar).items.first.showLabel, isFalse);
+    expect(
+      tester.widget<liquid.GlassTabBar>(bar).items.first.showLabel,
+      isFalse,
+    );
     await tester.tap(find.text('Reset'));
     await tester.pumpAndSettle();
-    expect(tester.widget<NeoTabBar>(bar).items.length, 3);
+    expect(tester.widget<liquid.GlassTabBar>(bar).items.length, 3);
     expect(tester.getCenter(bar).dx, closeTo(center, 1));
     await tester.tap(find.text('Tab scaffold'));
     await tester.pumpAndSettle();
-    expect(tester.widget<NeoTabBar>(bar).selectedIndex, 2);
+    expect(tester.widget<liquid.GlassTabBar>(bar).selectedIndex, 2);
     await select(1);
     expect(find.text('Tap Day again to return'), findsNothing);
-    expect(tester.widget<NeoTabBar>(bar).glassColor, isNull);
+    expect(tester.widget<liquid.GlassTabBar>(bar).glassColor, isNull);
     expect(tester.takeException(), isNull);
   });
   testWidgets(
@@ -237,7 +429,15 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(StretchingOverscrollIndicator), findsNothing);
       }
-      await tester.pageBack();
+      await tester.tap(
+        find
+            .descendant(
+              of: find.byType(NeoNavigationBar),
+              matching: find.byType(NeoButton),
+            )
+            .hitTestable()
+            .first,
+      );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 64));
       expect(
@@ -500,6 +700,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(NeoGlassButtonGroup), findsNothing);
       await tester.ensureVisible(find.text('Buttons'));
+      // Read where the home rests once the scroll has settled.
+      await tester.pumpAndSettle();
       final homePosition = tester.getCenter(find.text('Restore defaults'));
       await tester.tap(
         find.ancestor(
@@ -680,7 +882,15 @@ void main() {
             .where((b) => b.onPressed == null),
         hasLength(10),
       );
-      await tester.pageBack();
+      await tester.tap(
+        find
+            .descendant(
+              of: find.byType(NeoNavigationBar),
+              matching: find.byType(NeoButton),
+            )
+            .hitTestable()
+            .first,
+      );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 80));
       expect(tester.getCenter(find.text('Restore defaults')), homePosition);

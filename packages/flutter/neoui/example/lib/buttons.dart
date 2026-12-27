@@ -48,7 +48,7 @@ class _ButtonsPageState extends State<ButtonsPage> {
           ),
         ),
         child: Scaffold(
-          appBar: AppBar(title: const Text('Buttons')),
+          appBar: const NeoNavigationBar(title: 'Buttons'),
           body: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 480),

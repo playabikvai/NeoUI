@@ -1,11 +1,9 @@
 name: neoui_gallery
-version: 0.1.0-dev.28+28
+version: 0.1.0-dev.47+47
 publish_to: none
 environment:
   sdk: ^3.13.0
 dependencies:
-  liquidum:
-    path: ../../liquidum
   flutter:
     sdk: flutter
   neoui:

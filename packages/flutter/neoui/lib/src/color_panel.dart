@@ -10,7 +10,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart'
     show FilteringTextInputFormatter, LengthLimitingTextInputFormatter;
 
-import 'package:liquidum/liquidum.dart' as liquid;
+import 'engine/liquidum.dart' as liquid;
 
 import 'package:adaptive_liquid_glass/src/core/glass_colors.dart';
 

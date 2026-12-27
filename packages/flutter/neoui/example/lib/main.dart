@@ -1,3 +1,8 @@
+import 'presentations.dart';
+import 'feedback.dart';
+import 'nav_extras.dart';
+import 'menus.dart';
+import 'icons.dart';
 import 'controls.dart';
 import 'navigation.dart';
 import "buttons.dart";
@@ -15,7 +20,12 @@ Future<void> main() async {
 }
 
 class Gallery extends StatefulWidget {
-  const Gallery({super.key});
+  const Gallery({super.key, this.textDirection});
+
+  /// The app's text direction; null follows the locale. Set to
+  /// [TextDirection.rtl] to see the gallery as a right-to-left (Persian or
+  /// Arabic) app.
+  final TextDirection? textDirection;
   @override
   State<Gallery> createState() => _GalleryState();
 }
@@ -55,24 +65,9 @@ class _GalleryState extends State<Gallery> with SingleTickerProviderStateMixin {
   static const modes = [ThemeMode.light, ThemeMode.dark, ThemeMode.system];
 
   late final light = palette(Brightness.light), dark = palette(Brightness.dark);
-  ThemeData palette(Brightness brightness) => ThemeData(
-    fontFamily: 'SFDisplay',
-    fontFamilyFallback: const ['SFArabic'],
-    colorScheme: ColorScheme.fromSeed(
-      seedColor: const Color(0xff007aff),
-      brightness: brightness,
-      primary: brightness == Brightness.dark
-          ? const Color(0xff0a84ff)
-          : const Color(0xff007aff),
-      surface: brightness == Brightness.dark
-          ? const Color(0xff1c1c1e)
-          : Colors.white,
-      onSurface: brightness == Brightness.dark ? Colors.white : Colors.black,
-    ),
-    scaffoldBackgroundColor: brightness == Brightness.light
-        ? const Color(0xfff2f2f7)
-        : const Color(0xff000000),
-  );
+  // NeoUI's app theme, in the gallery's bundled fonts.
+  ThemeData palette(Brightness brightness) =>
+      NeoTheme.appTheme(brightness, fonts: galleryFonts);
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -86,181 +81,232 @@ class _GalleryState extends State<Gallery> with SingleTickerProviderStateMixin {
     theme: light,
     darkTheme: dark,
     themeMode: mode,
-    home: NeoTheme(
-      glassEnabled: glass,
-      child: Scaffold(
-        body: SafeArea(
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480),
-              child: ListView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 24,
+    // The Navigation page is drawn once, hidden under the home page, as
+    // the app starts, so that its first opening does not stall on building
+    // it and preparing its glass for the GPU.
+    // The gallery's fonts, set once for every NeoUI component.
+    builder: (context, child) => Directionality(
+      textDirection: widget.textDirection ?? Directionality.of(context),
+      child: NeoTheme(
+        glassEnabled: glass,
+        fonts: galleryFonts,
+        child: _WarmUp(
+          // The search page warms too, so its first opening is smooth.
+          warm: Stack(
+            children: [
+              const PresentationsPage(),
+              NavigationPage(glass: glass),
+            ],
+          ),
+          child: child!,
+        ),
+      ),
+    ),
+    home: Scaffold(
+      body: SafeArea(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: ListView(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+              children: [
+                SizedBox(
+                  height: 60,
+                  child: Center(child: sized((scale) => _Title(scale))),
                 ),
-                children: [
-                  SizedBox(
-                    height: 60,
-                    child: Center(child: sized((scale) => _Title(scale))),
-                  ),
-                  const SizedBox(height: 24),
-                  const _Heading('Appearance'),
-                  _Panel(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _ModeFade(
-                          glass: glass,
-                          child: NeoSegmentedControl(
-                            labels: const ['Light', 'Dark', 'Auto'],
-                            selectedIndex: modes.indexOf(mode),
-                            onChanged: (i) => setState(() => mode = modes[i]),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        const Divider(height: 16),
-                        MergeSemantics(
-                          child: Row(
-                            children: [
-                              const Expanded(child: Text('Liquid Glass')),
-                              NeoTheme(
-                                child: NeoSwitch(
-                                  value: switchValue,
-                                  onChanged: (v) =>
-                                      setState(() => switchValue = v),
-                                  onSettled: (v) {
-                                    if (v != glass) setState(() => glass = v);
-                                  },
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  sized((scale) => _Heading('Title size · ${scale.round()}')),
-                  _Panel(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 4,
-                    ),
-                    child: Row(
-                      children: [
-                        const Text('A', style: TextStyle(fontSize: 12)),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: sized(
-                            (scale) => _ModeFade(
-                              glass: glass,
-                              child: NeoSlider(
-                                restoring: restore.isAnimating,
-                                min: 24,
-                                max: 48,
-                                value: scale,
-                                semanticLabel: 'Title size',
-                                onChanged: (v) {
-                                  restore.stop();
-                                  size.value = v;
+                const SizedBox(height: 24),
+                const _Heading('Appearance'),
+                _Panel(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      NeoSegmentedControl(
+                        labels: const ['Light', 'Dark', 'Auto'],
+                        selectedIndex: modes.indexOf(mode),
+                        onChanged: (i) => setState(() => mode = modes[i]),
+                      ),
+                      const SizedBox(height: 12),
+                      const Divider(height: 16),
+                      MergeSemantics(
+                        child: Row(
+                          children: [
+                            const Expanded(child: Text('Liquid Glass')),
+                            // The switch stays glass while it turns
+                            // glass off, then the page follows.
+                            NeoTheme(
+                              glassEnabled: true,
+                              child: NeoSwitch(
+                                value: switchValue,
+                                onChanged: (v) =>
+                                    setState(() => switchValue = v),
+                                onSettled: (v) {
+                                  if (v != glass) setState(() => glass = v);
                                 },
                               ),
                             ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 24),
+                sized((scale) => _Heading('Title size · ${scale.round()}')),
+                _Panel(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 4,
+                  ),
+                  child: Row(
+                    children: [
+                      const Text('A', style: TextStyle(fontSize: 12)),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: sized(
+                          (scale) => NeoSlider(
+                            restoring: restore.isAnimating,
+                            min: 24,
+                            max: 48,
+                            value: scale,
+                            semanticLabel: 'Title size',
+                            color: const Color(0xFF007AFE),
+                            onChanged: (v) {
+                              restore.stop();
+                              size.value = v;
+                            },
                           ),
                         ),
-                        const SizedBox(width: 10),
-                        const Text('A', style: TextStyle(fontSize: 22)),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(width: 10),
+                      const Text('A', style: TextStyle(fontSize: 22)),
+                    ],
                   ),
-                  const SizedBox(height: 24),
-                  _Panel(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      children: [
-                        const Text(
-                          'Display settings',
-                          style: TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        const SizedBox(height: 12),
-                        NeoButtonSurface(
-                          child: NeoButton(
-                            label: 'Restore defaults',
-                            onPressed: () => setState(() {
-                              glass = true;
-                              switchValue = true;
-                              resetTitle(context);
-                              mode = ThemeMode.light;
-                            }),
-                          ),
-                        ),
-                      ],
-                    ),
+                ),
+                const SizedBox(height: 24),
+                _Panel(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    children: [
+                      const Text(
+                        'Display settings',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 12),
+                      NeoButton(
+                        label: 'Restore defaults',
+                        onPressed: () => setState(() {
+                          glass = true;
+                          switchValue = true;
+                          resetTitle(context);
+                          mode = ThemeMode.light;
+                        }),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 16),
-                  Builder(
-                    builder: (context) => NeoButtonSurface(
-                      child: Wrap(
-                        alignment: WrapAlignment.center,
-                        spacing: 10,
-                        runSpacing: 10,
-                        children: [
-                          for (final section in [
-                            'Buttons',
-                            'Controls',
-                            'Navigation',
-                          ])
-                            NeoButton(
-                              label: section,
-                              icon: switch (section) {
-                                'Buttons' => Icons.widgets,
-                                'Controls' => Icons.tune,
-                                _ => Icons.explore,
-                              },
-                              style: NeoButtonStyle.prominentGlass,
-                              onPressed: () => Navigator.of(context).push(
-                                PageRouteBuilder<void>(
-                                  transitionDuration: const Duration(
-                                    milliseconds: 220,
-                                  ),
-                                  reverseTransitionDuration: const Duration(
-                                    milliseconds: 180,
-                                  ),
-                                  transitionsBuilder: (_, a, _, child) =>
-                                      FadeTransition(
-                                        opacity: a.drive(
-                                          CurveTween(curve: Curves.easeInOut),
+                ),
+                const SizedBox(height: 16),
+                Builder(
+                  builder: (context) => Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: [
+                      for (final section in [
+                        'Buttons',
+                        'Controls',
+                        'Navigation',
+                        'Search & alerts',
+                        'Menus & sheets',
+                        'Feedback & progress',
+                        'Navigation extras',
+                        'Icons',
+                      ])
+                        NeoButton(
+                          label: section,
+                          icon: switch (section) {
+                            'Buttons' => Icons.widgets,
+                            'Controls' => Icons.tune,
+                            'Search & alerts' => Icons.search,
+                            'Menus & sheets' => Icons.menu_open,
+                            'Feedback & progress' => Icons.speed,
+                            'Navigation extras' => Icons.view_sidebar,
+                            'Icons' => Icons.category,
+                            _ => Icons.explore,
+                          },
+                          style: NeoButtonStyle.prominentGlass,
+                          onPressed: () => Navigator.of(context).push(
+                            PageRouteBuilder<void>(
+                              transitionDuration: const Duration(
+                                milliseconds: 380,
+                              ),
+                              reverseTransitionDuration: const Duration(
+                                milliseconds: 260,
+                              ),
+                              // The page slides in a little and fades
+                              // in. The motion waits out the page's
+                              // first, heaviest frames (its glass is
+                              // built then), so it is always seen.
+                              transitionsBuilder: (_, a, _, child) =>
+                                  SlideTransition(
+                                    position: a.drive(
+                                      Tween(
+                                        begin: const Offset(0.12, 0),
+                                        end: Offset.zero,
+                                      ).chain(
+                                        CurveTween(
+                                          curve: const Interval(
+                                            0.12,
+                                            1,
+                                            curve: Curves.easeOutCubic,
+                                          ),
                                         ),
-                                        child: section != 'Controls'
-                                            ? _ExitFrame(
-                                                cacheEntry:
-                                                    section == 'Navigation',
-                                                animation: a,
-                                                child: child,
-                                              )
-                                            : RepaintBoundary(child: child),
                                       ),
-                                  pageBuilder: (_, _, _) => NeoTheme(
-                                    glassEnabled: glass,
-                                    child: NeoButtonSurface(
-                                      child: switch (section) {
-                                        'Buttons' => const ButtonsPage(),
-                                        'Controls' => const ControlsPage(),
-                                        _ => NavigationPage(glass: glass),
-                                      },
+                                    ),
+                                    child: FadeTransition(
+                                      opacity: a.drive(
+                                        CurveTween(
+                                          curve: const Interval(
+                                            0.12,
+                                            0.8,
+                                            curve: Curves.easeOut,
+                                          ),
+                                        ),
+                                      ),
+                                      child:
+                                          section == 'Navigation' ||
+                                              section == 'Buttons' ||
+                                              section == 'Search & alerts' ||
+                                              section == 'Menus & sheets'
+                                          ? _ExitFrame(
+                                              // A snapshot of the page
+                                              // on entry costs a frame;
+                                              // its glass comes in after.
+                                              cacheEntry: false,
+                                              animation: a,
+                                              child: child,
+                                            )
+                                          : RepaintBoundary(child: child),
                                     ),
                                   ),
-                                ),
-                              ),
+                              pageBuilder: (_, _, _) => switch (section) {
+                                'Buttons' => const ButtonsPage(),
+                                'Controls' => const ControlsPage(),
+                                'Search & alerts' => const PresentationsPage(),
+                                'Menus & sheets' => const MenusPage(),
+                                'Feedback & progress' => const FeedbackPage(),
+                                'Navigation extras' => const NavExtrasPage(),
+                                'Icons' => const IconsPage(),
+                                _ => NavigationPage(glass: glass),
+                              },
                             ),
-                        ],
-                      ),
-                    ),
+                          ),
+                        ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
@@ -293,19 +339,6 @@ class _Panel extends StatelessWidget {
       borderRadius: BorderRadius.circular(26),
     ),
     child: Padding(padding: padding, child: child),
-  );
-}
-
-class _ModeFade extends StatelessWidget {
-  const _ModeFade({required this.glass, required this.child});
-  final bool glass;
-  final Widget child;
-  @override
-  Widget build(BuildContext context) => AnimatedSwitcher(
-    duration: MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 200),
-    child: NeoTheme(key: ValueKey(glass), glassEnabled: glass, child: child),
   );
 }
 
@@ -395,3 +428,69 @@ class _ExitFrameState extends State<_ExitFrame> {
     child: RepaintBoundary(child: widget.child),
   );
 }
+
+// Draws [warm] under [child] for a few frames after the first, then drops
+// it: the first real opening of that page then finds its code, fonts and
+// GPU pipelines ready.
+class _WarmUp extends StatefulWidget {
+  const _WarmUp({required this.warm, required this.child});
+  final Widget warm;
+  final Widget child;
+  @override
+  State<_WarmUp> createState() => _WarmUpState();
+}
+
+class _WarmUpState extends State<_WarmUp> {
+  bool warming = false, done = false;
+  int frames = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => warming = true);
+      WidgetsBinding.instance.addPostFrameCallback(painted);
+    });
+  }
+
+  // Kept for a few painted frames: the bars and their glass come in over
+  // the page's first frames.
+  void painted(Duration _) {
+    if (!mounted) return;
+    if (++frames < 6) {
+      WidgetsBinding.instance.addPostFrameCallback(painted);
+      WidgetsBinding.instance.scheduleFrame();
+    } else {
+      setState(() {
+        warming = false;
+        done = true;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      if (warming && !done)
+        IgnorePointer(
+          child: ExcludeSemantics(
+            child: ExcludeFocus(
+              child: HeroControllerScope.none(
+                child: RepaintBoundary(child: widget.warm),
+              ),
+            ),
+          ),
+        ),
+      KeyedSubtree(key: const ValueKey('app'), child: widget.child),
+    ],
+  );
+}
+
+/// The gallery's typefaces, given to every NeoUI component through
+/// [NeoTheme].
+const galleryFonts = NeoFonts(
+  family: 'SFDisplay',
+  fallback: ['SFArabic'],
+  rounded: 'SFRounded',
+);

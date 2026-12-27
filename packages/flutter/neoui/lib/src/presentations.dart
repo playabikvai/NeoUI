@@ -25,7 +25,7 @@ import 'package:adaptive_liquid_glass/adaptive_liquid_glass.dart' as ag;
 import 'package:adaptive_liquid_glass/src/layer/glass_layer.dart';
 import 'package:adaptive_liquid_glass/src/sheet/sheet_metrics.dart';
 
-import 'package:liquidum/src/glass.dart' as liquid;
+import 'engine/glass.dart' as liquid;
 
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 

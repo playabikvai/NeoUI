@@ -1,0 +1,79 @@
+name: Publish signed demo APK
+# Publishes a release holding the APK signed with the stable demo key, which
+# is kept outside GitHub. Only an APK whose signing certificate matches the
+# pinned fingerprint is published. Releases are immutable, so the signed APK
+# gets a release of its own, and the -build release it was made from is
+# removed.
+on:
+  push:
+    branches: [fix/tab-bar-studio]
+    paths: [.github/workflows/attach-signed-apk.yml]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag of the signed release, such as v0.1.0-dev.33
+        required: true
+      url:
+        description: Short-lived download link of the signed APK
+        required: true
+      build_tag:
+        description: The -build release it was signed from, removed once published
+        required: false
+        default: ''
+      target:
+        description: Commit the build came from
+        required: true
+permissions:
+  contents: write
+env:
+  DEMO_CERT_SHA256: e0fb9f1e6fd7746e4442e09cde3f9ae9f59fc4cdc3b00ea308ef4e66f8756ceb
+jobs:
+  publish:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the signed APK
+        env:
+          URL: ${{ inputs.url }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          case "$TAG" in v[0-9]*) ;; *) echo "Bad tag"; exit 1;; esac
+          curl -fsSL "$URL" -o "NeoUI-${TAG}-demo-arm64.apk"
+      - name: Check its signing certificate
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          out=$("$apksigner" verify --print-certs "NeoUI-${TAG}-demo-arm64.apk" 2>/dev/null)
+          echo "$out" | grep -i "certificate"
+          digest=$(echo "$out" | grep -i "certificate SHA-256 digest" | head -1 | awk '{print $NF}')
+          test "$digest" = "$DEMO_CERT_SHA256" || { echo "Unexpected certificate $digest"; exit 1; }
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          TARGET: ${{ inputs.target }}
+        run: |
+          apk="NeoUI-${TAG}-demo-arm64.apk"
+          notes="Android arm64 demo built at ${TARGET::7}, signed with the stable demo key (certificate SHA-256 ${DEMO_CERT_SHA256}). Later demo builds install over it."
+          # A draft made beforehand (immutable releases take their files
+          # before they are published) gets the APK and is published.
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft -q .isDraft | grep -q true; then
+            gh release upload "$TAG" "$apk" --repo "$GITHUB_REPOSITORY"
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease
+          else
+            gh release create "$TAG" "$apk" \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$TARGET" \
+              --prerelease \
+              --title "NeoUI ${TAG} (Demo) (Android arm64)" \
+              --notes "$notes"
+          fi
+      - name: Remove the build release
+        if: inputs.build_tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD: ${{ inputs.build_tag }}
+        run: |
+          case "$BUILD" in v*-build) ;; *) echo "Not a build tag"; exit 1;; esac
+          gh release delete "$BUILD" --yes --cleanup-tag --repo "$GITHUB_REPOSITORY" || echo "Could not remove $BUILD"
